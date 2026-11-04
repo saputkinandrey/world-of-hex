@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "case": "Character1 / Idle / South",
+  "chain_names": [
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand"
+  ],
+  "chain": [
+    [
+      77.56112634824478,
+      38.55611433326912
+    ],
+    [
+      82.83333333357778,
+      60.83333333333333
+    ],
+    [
+      80.07266876241292,
+      71.49999999999999
+    ]
+  ],
+  "source_size": [
+    110,
+    110
+  ],
+  "canvas_size": 192,
+  "padding": [
+    40,
+    40
+  ],
+  "skin_group": "left-arm-continuous",
+  "owner_ids": [
+    10,
+    12,
+    3
+  ],
+  "z_order": 20,
+  "sample_rows": 161,
+  "sample_columns": 9,
+  "coverage_margin_px": 0.8,
+  "fillet_radius_factor": 1.2,
+  "fillet_radius_margin_px": 0.75,
+  "trim_limit_fraction": 0.8,
+  "inner_radius_fraction": 0.8,
+  "test_angles": [
+    0,
+    30,
+    60,
+    90,
+    120
+  ],
+  "dense_angles": [
+    0,
+    2,
+    4,
+    6,
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20,
+    22,
+    24,
+    26,
+    28,
+    30,
+    32,
+    34,
+    36,
+    38,
+    40,
+    42,
+    44,
+    46,
+    48,
+    50,
+    52,
+    54,
+    56,
+    58,
+    60,
+    62,
+    64,
+    66,
+    68,
+    70,
+    72,
+    74,
+    76,
+    78,
+    80,
+    82,
+    84,
+    86,
+    88,
+    90,
+    92,
+    94,
+    96,
+    98,
+    100,
+    102,
+    104,
+    106,
+    108,
+    110,
+    112,
+    114,
+    116,
+    118,
+    120
+  ],
+  "bend_sign": -1,
+  "source_pixel_count": 520,
+  "mask_source": "Flood Fill",
+  "review": {
+    "pose": "idle",
+    "direction": "south",
+    "status": "Not reviewed",
+    "manual_pixels": 0,
+    "seed_overrides": false,
+    "final_overrides": false,
+    "comment": "",
+    "source_signature": null
+  },
+  "calibration_checks": [
+    {
+      "joint": "LeftArm",
+      "point": [
+        77.56112634824478,
+        38.55611433326912
+      ],
+      "owner_distance_px": 0.0,
+      "independently_accepted": false
+    },
+    {
+      "joint": "LeftForeArm",
+      "point": [
+        82.83333333357778,
+        60.83333333333333
+      ],
+      "owner_distance_px": 0.0,
+      "independently_accepted": false
+    },
+    {
+      "joint": "LeftHand",
+      "point": [
+        80.07266876241292,
+        71.49999999999999
+      ],
+      "owner_distance_px": 0.0,
+      "independently_accepted": false
+    }
+  ],
+  "source_files": {
+    "godot/modules/character-rigging-editor/rig.gd": "8cc7795ead4b81e9095c7b30dc47b56d5007c0f6868bf07db0acae32dfb3d9f5",
+    "godot/modules/character-rigging-editor/rig.tscn": "20abbe3be708cd8362e0b8d66a20c3ebde342268014cab1c6f3a84b8543bbbad",
+    "godot/modules/character-rigging-editor/tools/prepare.py": "febb81ecb99e3b5391c875111ca744654de507ccd4a25eccda2c3258277a7a3a",
+    "godot/modules/character-rigging-editor/soma/rig_model.gd": "d6fc8843b244db80f8de31c3819160689529aa2887b8562ee62e061b56e144eb",
+    "godot/modules/character-rigging-editor/soma/rig-editor/seed.json": "2174fd4910bbe5dfed3e0639a068407ea8d641b8e50771e4b6960631962aeac9",
+    "godot/modules/character-rigging-editor/soma/rig-editor/session.json": "70bfd0698e714bc401f50e9bb22bf61e3902d6e08ce2b83bc08d272361618b13",
+    "experiments/densepose-postprocessing-v1.1.0/flood.py": "92f81c84619193c06c50e5629af86b5a8bb47d018dd3df4a890cca79fc2e4a7c",
+    "experiments/densepose-postprocessing-v1.1.0/labels.json": "e9c5b09d87359083ac2ec3512e7fbd279c4be0370328ff357233f631dbc72efa",
+    "experiments/densepose-full-character-v1.0.0/source-inventory.json": "4b86c69ba1131c3293dc05b9f79959d4189a3dc2eb9cdaa6a699a183947d7c80",
+    "experiments/densepose-postprocessing-v1.1.0/results/idle/south/frame-000/metadata.json": "2344804d929b4ad190a248f2e19105c3f1f0d95ec179b66ff7c2ef6eb7144449",
+    "experiments/densepose-postprocessing-v1.1.0/results/idle/south/frame-000/owners-original.npy": "991c7358704924adf5d9cdea96b9cd52f9ad056c7a5ee68598fedc8b9e207505",
+    "experiments/densepose-postprocessing-v1.1.0/results/idle/south/frame-000/owners-filled.npy": "35461a5258efa34f021651251048bcafba2024491d4783b531769ab7cc823d61",
+    "experiments/densepose-postprocessing-v1.1.0/results/idle/south/frame-000/provenance.npy": "2f6b3c52326b28b463834c7f846f3168d55bbd33ece3d575ddad61550bde3f6c",
+    "experiments/densepose-postprocessing-v1.1.0/results/idle/south/frame-000/flood-distance.npy": "5ab4d2ad7f2a3bbcb594874d5cc7e30c8365926bb4954d8b2166d387997c8efb",
+    "experiments/densepose-postprocessing-v1.1.0/results/idle/south/frame-000/source.png": "6f71b9caf961d3b2384e3bedbc988650b090bc6b0b2b73ddfc17100b4d24721e",
+    "experiments/densepose-postprocessing-v1.1.0/results/idle/south/frame-001/source.png": "869f995854fbe046e5114afdbe8549b8f3c04f336694477c1d7a7467e16c0569",
+    "experiments/densepose-postprocessing-v1.1.0/results/idle/south/frame-002/source.png": "13fe779a41f132800e095a9858cbf45406d1d526d0e06489a6a103421e176b0a",
+    "experiments/densepose-postprocessing-v1.1.0/results/idle/south/frame-003/source.png": "1477c8f50879ab4cfd010b9d3a9531ffbe07c9e7489a1aff35669f3398959913",
+    "experiments/densepose-postprocessing-v1.1.0/results/idle/south/frame-004/source.png": "3469c362da27ab67d43c9fc6d28c4a2a3abaf489bf8b38b3cc835ee56ba7ee09"
+  },
+  "input_hashes": {
+    "arm.png": "81275c792207c4339ad9e366d14d3860fa7cc69bafab23f388b2512d66c88f8d",
+    "baseline.json": "27741d0bc154745792c2bd5febb863d47b97837020dcab6eb6ff733e4cc28369",
+    "owner.png": "4cb4a4ce1e80705b7faff9993dc7a3f4e2414fc4dd997b15330cd3fb2f08b8ae",
+    "owners.npy": "35461a5258efa34f021651251048bcafba2024491d4783b531769ab7cc823d61",
+    "source.png": "6f71b9caf961d3b2384e3bedbc988650b090bc6b0b2b73ddfc17100b4d24721e",
+    "stationary.png": "cba0a27607483b888d5436f25efe8664ee942baff118a656bcd2dd969d1e500d"
+  },
+  "thresholds": {
+    "rest_visible_rgba_diff": 0,
+    "inverted_triangles": 0,
+    "new_holes": 0,
+    "strong_singular_min": 0.5,
+    "strong_singular_max": 2.0,
+    "max_strong_area_fraction": 0.25,
+    "max_uncovered_growth_fraction": 0.25
+  },
+  "manual_per_frame_parameters": false,
+  "bonebase_note": "Radius/Bulge/Groups are user-supplied public-control observations; Bonebase algorithm is unknown and is not used or reproduced"
+}

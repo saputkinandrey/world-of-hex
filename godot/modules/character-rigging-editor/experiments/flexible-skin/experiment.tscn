@@ -1,0 +1,129 @@
+[gd_scene load_steps=3 format=3]
+[ext_resource type="Script" path="res://modules/character-rigging-editor/experiments/flexible-skin/main.gd" id="1"]
+[ext_resource type="PackedScene" path="res://modules/character-rigging-editor/rig.tscn" id="2"]
+[node name="FlexibleSkin" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+texture_filter = 1
+[node name="BaselineFull" type="SubViewport" parent="."]
+size = Vector2i(192,192)
+transparent_bg = true
+render_target_update_mode = 4
+canvas_item_default_texture_filter = 0
+[node name="Rig" parent="BaselineFull" instance=ExtResource("2")]
+position = Vector2(40,40)
+[node name="BaselineArm" type="SubViewport" parent="."]
+size = Vector2i(192,192)
+transparent_bg = true
+render_target_update_mode = 4
+canvas_item_default_texture_filter = 0
+[node name="Rig" parent="BaselineArm" instance=ExtResource("2")]
+position = Vector2(40,40)
+[node name="Silhouette" type="SubViewport" parent="."]
+size = Vector2i(192,192)
+transparent_bg = true
+render_target_update_mode = 4
+canvas_item_default_texture_filter = 0
+[node name="Surface" type="Polygon2D" parent="Silhouette"]
+texture_filter = 1
+antialiased = false
+color = Color(0.3,0.8,0.9,1)
+[node name="Pixels" type="SubViewport" parent="."]
+size = Vector2i(192,192)
+transparent_bg = true
+render_target_update_mode = 4
+canvas_item_default_texture_filter = 0
+[node name="Surface" type="Polygon2D" parent="Pixels"]
+texture_filter = 1
+antialiased = false
+[node name="Title" type="Label" parent="."]
+offset_left = 15.0
+offset_top = 7.0
+offset_right = 1365.0
+offset_bottom = 35.0
+text = "Flexible Skin PoC | Character1 / Idle South | original pixels, current SOMA | isolated experiment"
+[node name="Angle" type="HSlider" parent="."]
+offset_left = 15.0
+offset_top = 45.0
+offset_right = 525.0
+offset_bottom = 73.0
+max_value = 120.0
+step = 1.0
+[node name="Play" type="Button" parent="."]
+offset_left = 540.0
+offset_top = 42.0
+offset_right = 755.0
+offset_bottom = 74.0
+text = "Play synthetic bend"
+[node name="Joints" type="CheckBox" parent="."]
+offset_left = 775.0
+offset_top = 42.0
+offset_right = 895.0
+offset_bottom = 72.0
+text = "Joints"
+button_pressed = true
+[node name="UV" type="CheckBox" parent="."]
+offset_left = 900.0
+offset_top = 42.0
+offset_right = 1035.0
+offset_bottom = 72.0
+text = "UV grid"
+[node name="RadiusLabel" type="Label" parent="."]
+offset_left = 1050.0
+offset_top = 42.0
+offset_right = 1180.0
+offset_bottom = 67.0
+text = "Joint radius x"
+[node name="Radius" type="SpinBox" parent="."]
+offset_left = 1180.0
+offset_top = 42.0
+offset_right = 1300.0
+offset_bottom = 74.0
+min_value = 0.5
+max_value = 1.5
+step = 0.05
+value = 1.0
+[node name="BulgeLabel" type="Label" parent="."]
+offset_left = 15.0
+offset_top = 83.0
+offset_right = 150.0
+offset_bottom = 111.0
+text = "Bulge L/R (px)"
+[node name="BulgeLeft" type="SpinBox" parent="."]
+offset_left = 155.0
+offset_top = 80.0
+offset_right = 275.0
+offset_bottom = 110.0
+min_value = -2.0
+max_value = 4.0
+step = 0.25
+[node name="BulgeRight" type="SpinBox" parent="."]
+offset_left = 290.0
+offset_top = 80.0
+offset_right = 410.0
+offset_bottom = 110.0
+min_value = -2.0
+max_value = 4.0
+step = 0.25
+[node name="GroupLabel" type="Label" parent="."]
+offset_left = 445.0
+offset_top = 83.0
+offset_right = 750.0
+offset_bottom = 111.0
+text = "Skin group: left-arm-continuous | z"
+[node name="GroupZ" type="SpinBox" parent="."]
+offset_left = 750.0
+offset_top = 80.0
+offset_right = 855.0
+offset_bottom = 110.0
+min_value = -10.0
+max_value = 30.0
+value = 20.0
+[node name="Status" type="Label" parent="."]
+offset_left = 15.0
+offset_top = 886.0
+offset_right = 1555.0
+offset_bottom = 920.0
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 2

@@ -1,0 +1,44 @@
+{
+  "decision": "PROCEED",
+  "limitations": "Only this outward 0..120-degree South arm bend; not production approval or inward/full-body validation",
+  "rest_visible_rgba_diff": 0,
+  "repeat_png_matches": 366,
+  "maximum": {
+    "inverted_triangles": 0,
+    "baseline_inverted_triangles": 19,
+    "strong_visible_fraction": 0.06382978723404255,
+    "baseline_strong_visible_fraction": 0.04024144869215292,
+    "visible_uv_overlap_pixels": 0,
+    "unmapped_source_texels": 85,
+    "gpu_vs_cpu_alpha_diagnostic_mismatch": 1
+  },
+  "controls": {
+    "bulge_left": true,
+    "bulge_right": true,
+    "explicit_group_z_order": true,
+    "joint_radius": true,
+    "restore_no_accumulation": true,
+    "z_test_uses_synthetic_probe_not_exported_character_pixels": true
+  },
+  "regressions": [
+    {
+      "command": "run.ps1 test",
+      "exit_code": 0,
+      "passed": true,
+      "log": "test.log"
+    },
+    {
+      "command": "run.ps1 soma-test",
+      "exit_code": 0,
+      "passed": true,
+      "log": "soma-test.log"
+    }
+  ],
+  "preview_video": {
+    "codec_name": "h264",
+    "width": 1920,
+    "height": 420,
+    "nb_read_frames": "120"
+  },
+  "current_preview_exact": true
+}
