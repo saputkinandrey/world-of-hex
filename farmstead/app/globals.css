@@ -1,0 +1,1523 @@
+:root {
+    color-scheme: light;
+    --paper: #f4f2e9;
+    --ink: #293d34;
+    --muted: #6c766b;
+    --line: #e0e3d6;
+    --green: #365d43;
+    --orange: #9f6538;
+    --danger: #a54332;
+}
+* {
+    box-sizing: border-box;
+}
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 24px;
+}
+body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--paper);
+    font-family: "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+}
+button,
+input {
+    font: inherit;
+}
+button,
+summary,
+a {
+    -webkit-tap-highlight-color: transparent;
+}
+button,
+summary {
+    cursor: pointer;
+}
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+input:focus-visible {
+    outline: 3px solid #b27c36;
+    outline-offset: 3px;
+}
+a {
+    color: inherit;
+    text-decoration: none;
+}
+h1,
+h2,
+h3,
+p {
+    margin: 0;
+}
+h1 {
+    font:
+        600 52px/1.15 Georgia,
+        serif;
+    letter-spacing: -1.8px;
+}
+h2 {
+    font:
+        600 25px/1.3 Georgia,
+        serif;
+}
+h3 {
+    font-size: 14px;
+    font-weight: 650;
+}
+.app-header {
+    padding: 18px 4.5%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 30px;
+    background: #203b2f;
+    color: #e5eadc;
+}
+.brand {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    letter-spacing: 2px;
+    font-size: 13px;
+    font-weight: 650;
+}
+.brand-mark {
+    border: 1px solid #adba90;
+    padding: 0 9px;
+    font:
+        26px Georgia,
+        serif;
+    color: #c4d29f;
+    transform: rotate(-5deg);
+}
+.brand small {
+    display: block;
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 1px;
+    color: #b9c5b7;
+}
+nav {
+    display: flex;
+    gap: 28px;
+    font-size: 12px;
+}
+nav a:hover {
+    color: #d6e7a4;
+}
+.version {
+    font-size: 11px;
+    border: 1px solid #506558;
+    border-radius: 4px;
+    padding: 5px 9px;
+    color: #bdcbb9;
+}
+.shell {
+    max-width: 1440px;
+    margin: auto;
+    padding: 36px 4.5% 110px;
+}
+.page-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 25px;
+}
+.eyebrow {
+    font-size: 10px;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: #778265;
+    margin-bottom: 8px;
+}
+.subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 12px;
+}
+.subtitle span {
+    padding: 0 8px;
+    color: #b2b6a6;
+}
+.time-control {
+    display: flex;
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 7px;
+}
+.time-control .eyebrow {
+    margin: 0;
+}
+.time-control > strong {
+    font-size: 16px;
+}
+.time-control > div {
+    display: flex;
+    gap: 8px;
+    margin: 5px 0;
+}
+.button {
+    border-radius: 5px;
+    padding: 11px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid transparent;
+}
+.button-primary {
+    background: var(--green);
+    color: white;
+}
+.button-primary:hover {
+    background: #244530;
+}
+.button-primary span {
+    margin-left: 12px;
+}
+.end-turn-button {
+    position: fixed;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: max(20px, env(safe-area-inset-bottom));
+    z-index: 20;
+    min-width: 210px;
+    padding: 14px 22px;
+    font-size: 15px;
+    border: 1px solid #a9b78d;
+    box-shadow: 0 4px 18px #203b2f40;
+}
+.end-turn-button small {
+    display: block;
+    margin-top: 3px;
+    font-size: 11px;
+    font-weight: 400;
+    color: #dce6d5;
+}
+.button-secondary {
+    color: var(--green);
+    background: transparent;
+    border-color: #c8cdbb;
+}
+.button-secondary:hover {
+    background: #e9ecdf;
+}
+.muted {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.7;
+}
+.notice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid #e7d8b1;
+    border-radius: 6px;
+    background: #f7f0dd;
+    color: #7a6136;
+    font-size: 11px;
+    margin-bottom: 22px;
+}
+.notice-mark {
+    border: 1px solid #b89552;
+    border-radius: 50%;
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+    text-align: center;
+    font:
+        15px Georgia,
+        serif;
+}
+.overview-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin-bottom: 24px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: #fafbf5;
+}
+.overview-strip > div {
+    padding: 15px 24px;
+    border-right: 1px solid var(--line);
+}
+.overview-strip > div:last-child {
+    border: 0;
+}
+.overview-strip span {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.overview-strip strong {
+    display: block;
+    margin-top: 3px;
+    font:
+        28px Georgia,
+        serif;
+}
+.overview-strip small {
+    font:
+        11px "Segoe UI",
+        sans-serif;
+    color: var(--muted);
+}
+.workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.48fr) minmax(320px, 1fr);
+    gap: 22px;
+    align-items: start;
+}
+.panel {
+    background: #fffef8;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 24px;
+    margin-bottom: 22px;
+    min-width: 0;
+}
+.section-heading {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+}
+.small-tag {
+    font-size: 10px;
+    border: 1px solid var(--line);
+    padding: 5px 8px;
+    color: var(--muted);
+    border-radius: 4px;
+    white-space: nowrap;
+}
+.map {
+    display: grid;
+    padding: 7px;
+    gap: 3px;
+    background: #dfe1cb;
+    border: 1px solid #cbd2b8;
+    border-radius: 6px;
+}
+.map-scroll {
+    overflow: auto;
+    max-height: 620px;
+    border-radius: 6px;
+    margin-top: 12px;
+}
+.map-scroll .map {
+    min-width: 620px;
+}
+.map-scroll .settlement-label {
+    font-size: 7px;
+    bottom: -2px;
+}
+.farm-stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin: 18px 0;
+}
+.farm-stats > div {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: #f4f6ec;
+}
+.farm-stats span,
+.farm-stats small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+}
+.farm-stats strong {
+    display: block;
+    margin: 5px 0;
+    font:
+        25px Georgia,
+        serif;
+}
+.crop-timeline {
+    display: flex;
+    gap: 8px;
+    margin: 18px 0;
+}
+.crop-timeline span {
+    flex: 1;
+    text-align: center;
+    padding: 11px;
+    background: #edf0e2;
+    border-radius: 4px;
+    color: var(--muted);
+    font-size: 12px;
+}
+.crop-timeline .current {
+    background: var(--green);
+    color: white;
+}
+.farm-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    margin: 20px 0;
+}
+.worker-control {
+    display: block;
+    font-size: 12px;
+    margin: 15px 0;
+}
+.worker-control input {
+    display: block;
+    width: 100%;
+    accent-color: var(--green);
+    margin-top: 8px;
+}
+.farm-actions {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+}
+.button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+.grain-balance {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px;
+    margin-bottom: 12px;
+    background: #eeeedf;
+    border-radius: 4px;
+    font-size: 12px;
+}
+.pending-event {
+    margin: 8px 0;
+    font-size: 12px;
+    color: #52623e;
+}
+@media (max-width: 760px) {
+    .farm-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .farm-controls {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+    .grain-balance {
+        flex-direction: column;
+    }
+    .map-scroll {
+        max-height: 460px;
+    }
+}
+.tile {
+    position: relative;
+    aspect-ratio: 1;
+    min-width: 0;
+    border: 1px solid #a9b69b40;
+    border-radius: 2px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+}
+.tile:hover {
+    filter: brightness(1.07);
+}
+.tile.selected {
+    outline: 3px solid #735830;
+    outline-offset: -2px;
+    z-index: 1;
+    box-shadow: 0 0 0 1px #fff5db;
+}
+.tile-forest {
+    background: #a8bc94;
+    color: #57774f;
+}
+.tile-field {
+    background: #ddcf9a;
+    color: #aa9359;
+}
+.tile-meadow {
+    background: #cbd5a8;
+    color: #95ab72;
+}
+.tile-river {
+    background: #c1d2c5;
+    color: #80aaad;
+}
+.tile-hills {
+    background: #c9c5a9;
+    color: #9b997f;
+}
+.tile-settlement {
+    background: #ece1bb;
+    color: #776649;
+}
+.terrain-art {
+    width: 83%;
+    height: 83%;
+}
+.settlement-label {
+    position: absolute;
+    bottom: 2px;
+    font-size: clamp(7px, 0.75vw, 11px);
+    color: #4b4930;
+    font-weight: 700;
+    background: #f5ebcccf;
+    border-radius: 2px;
+    padding: 0 3px;
+}
+.map-legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 16px;
+}
+.map-legend > span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    border: 1px solid #00000010;
+}
+.map-footnote {
+    margin-top: 13px;
+}
+.large-count {
+    font:
+        36px Georgia,
+        serif;
+}
+.population-list {
+    display: grid;
+    gap: 13px;
+}
+.population-row {
+    display: grid;
+    grid-template-columns: 110px minmax(40px, 1fr) 25px;
+    gap: 12px;
+    align-items: center;
+    font-size: 12px;
+}
+.population-row strong {
+    text-align: right;
+}
+.population-track,
+.nutrition-track {
+    height: 5px;
+    background: #eef0e6;
+    border-radius: 3px;
+    overflow: hidden;
+}
+.population-track i,
+.nutrition-track i {
+    display: block;
+    height: 100%;
+    background: #7f9666;
+    border-radius: 3px;
+}
+.population-totals {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 18px 0;
+    margin-top: 18px;
+    border-top: 1px solid var(--line);
+}
+.population-totals strong {
+    display: block;
+    font:
+        27px Georgia,
+        serif;
+}
+.population-totals span {
+    font-size: 10px;
+    color: var(--muted);
+}
+.source-note {
+    margin-top: 12px;
+    font-size: 11px;
+    color: var(--muted);
+}
+.source-note p {
+    margin-top: 8px;
+}
+.buildings {
+    display: grid;
+    gap: 11px;
+}
+.building {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 12px;
+    background: #f6f5ec;
+    border: 1px solid #e7e8dc;
+    border-radius: 5px;
+}
+.building strong {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+}
+.building span:not(.building-icon) {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+}
+.building-icon {
+    position: relative;
+    display: block;
+    background: #a8b392;
+    width: 21px;
+    height: 18px;
+    margin: 9px 4px 0;
+    border: 1px solid #8c9d76;
+    flex-shrink: 0;
+}
+.building-icon::before {
+    content: "";
+    position: absolute;
+    top: -12px;
+    left: -5px;
+    border-bottom: 12px solid #7b8a65;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+}
+.building-icon::after {
+    content: "";
+    background: #f6f5ec;
+    width: 5px;
+    height: 9px;
+    position: absolute;
+    bottom: 0;
+    left: 7px;
+}
+.storehouse,
+.granary {
+    background: #f2eddf;
+}
+.site-panel > .muted {
+    margin-top: 13px;
+}
+.table-scroll {
+    overflow-x: auto;
+    margin: 20px 0 24px;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+th {
+    text-align: right;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    background: #f1f3e9;
+    padding: 11px 12px;
+    white-space: nowrap;
+}
+td {
+    text-align: right;
+    padding: 13px 12px;
+    border-bottom: 1px solid #edf0e5;
+}
+th:first-child,
+td:first-child {
+    text-align: left;
+}
+td strong {
+    font-weight: 600;
+}
+.cell-note {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 3px;
+}
+input[type="number"] {
+    width: 80px;
+    padding: 7px 5px 7px 9px;
+    border: 1px solid #d2d9c5;
+    border-radius: 4px;
+    background: #fffefb;
+    color: var(--ink);
+    text-align: right;
+}
+.danger-text,
+.danger-text .cell-note {
+    color: var(--danger);
+}
+.forecast-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+.nutrition-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 13px;
+}
+.nutrition-card {
+    background: #f3f6eb;
+    border: 1px solid #e5ead9;
+    border-radius: 5px;
+    padding: 12px;
+    min-width: 0;
+}
+.nutrition-card > span:first-child {
+    font-size: 10px;
+    color: #637057;
+}
+.nutrition-card > strong {
+    display: block;
+    font-size: 16px;
+    font-weight: 600;
+    margin: 7px 0 10px;
+    overflow-wrap: anywhere;
+}
+.nutrition-card small {
+    font-size: 10px;
+    font-weight: 400;
+    color: #75806d;
+}
+.nutrition-caption {
+    display: block;
+    font-size: 9px;
+    color: #6f7d60;
+    margin-top: 7px;
+}
+.nutrition-card.shortage {
+    background: #faf0e5;
+    border-color: #ecd5be;
+}
+.nutrition-card.shortage .nutrition-track i {
+    background: #bc885a;
+}
+.nutrition-card.shortage .nutrition-caption {
+    color: var(--danger);
+}
+.empty-state {
+    border: 1px dashed #d8ddca;
+    border-radius: 5px;
+    padding: 26px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+}
+.empty-state p {
+    font-size: 11px;
+    margin-top: 7px;
+}
+.week-report {
+    border-top: 1px solid var(--line);
+}
+.week-report > summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 0;
+    gap: 15px;
+    list-style: none;
+}
+.week-report > summary::after {
+    content: "+";
+    font-size: 20px;
+    margin-left: auto;
+    color: var(--muted);
+}
+.week-report[open] > summary::after {
+    content: "−";
+}
+.status {
+    font-size: 10px;
+    padding: 4px 8px;
+    border-radius: 4px;
+}
+.status-good {
+    background: #eaf1dd;
+    color: #597344;
+}
+.status-danger {
+    background: #faeadc;
+    color: #9b5c34;
+}
+.expense-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    margin: 12px 0 20px;
+}
+.expense-list > div {
+    display: flex;
+    gap: 12px;
+    font-size: 11px;
+}
+.daily-deficits {
+    margin-bottom: 18px;
+    font-size: 11px;
+    color: var(--danger);
+}
+.daily-deficits h3 {
+    margin-bottom: 8px;
+}
+.daily-deficits p {
+    margin-bottom: 5px;
+}
+.scenario-notes {
+    padding: 16px 24px;
+    font-size: 11px;
+    color: var(--muted);
+}
+.scenario-notes ul {
+    padding-left: 18px;
+}
+.scenario-notes li {
+    margin-bottom: 6px;
+}
+.scenario-notes p {
+    margin-top: 10px;
+}
+footer {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0 30px;
+    font-size: 9px;
+    color: #8a9380;
+    letter-spacing: 1px;
+}
+@media (max-width: 1050px) {
+    .workspace {
+        grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr);
+    }
+    .panel {
+        padding: 18px;
+    }
+    .nutrition-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+    nav {
+        gap: 15px;
+    }
+    .population-row {
+        gap: 7px;
+        grid-template-columns: 100px 1fr 20px;
+    }
+}
+@media (max-width: 760px) {
+    .app-header {
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 15px 5%;
+    }
+    nav {
+        order: 3;
+        width: 100%;
+        justify-content: space-between;
+        gap: 7px;
+        font-size: 11px;
+    }
+    .shell {
+        padding: 24px 5% 110px;
+    }
+    .page-heading {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    h1 {
+        font-size: 44px;
+    }
+    .time-control {
+        width: 100%;
+        align-items: flex-start;
+    }
+    .time-control > div {
+        width: 100%;
+    }
+    .button {
+        flex: 1;
+        padding: 12px 9px;
+    }
+    .overview-strip {
+        grid-template-columns: 1fr 1fr;
+    }
+    .overview-strip > div {
+        padding: 12px 15px;
+    }
+    .overview-strip > div:nth-child(2) {
+        border: 0;
+    }
+    .overview-strip > div:nth-child(-n + 2) {
+        border-bottom: 1px solid var(--line);
+    }
+    .workspace {
+        display: block;
+    }
+    .territory-panel {
+        padding: 14px;
+    }
+    .settlement-label {
+        font-size: 9px;
+    }
+    .nutrition-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .forecast-heading {
+        display: block;
+    }
+    .forecast-heading .muted {
+        display: block;
+        margin-top: 4px;
+    }
+    .week-report > summary {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .week-report > summary::after {
+        display: none;
+    }
+    footer {
+        display: block;
+    }
+    footer span {
+        display: block;
+        margin-top: 7px;
+    }
+}
+.granary-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+.granary-caption {
+    color: var(--muted);
+    font-size: 13px;
+}
+.granary-total p {
+    margin-top: 4px;
+    font-size: 20px;
+    color: var(--muted);
+}
+.granary-total p strong {
+    font-size: 36px;
+    color: var(--ink);
+    font-weight: 650;
+}
+.granary-percent {
+    color: var(--green);
+    font-size: 15px;
+}
+.granary-track {
+    display: flex;
+    height: 34px;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 7px;
+    background: #e8e9df;
+    box-shadow: inset 0 0 0 1px #0000000c;
+}
+.granary-segment {
+    height: 100%;
+    flex-shrink: 0;
+}
+.granary-reserved {
+    background: #202020;
+}
+.granary-free {
+    background: #7f9666;
+}
+.granary-expense {
+    background: #cf493e;
+}
+.granary-scale {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 12px;
+    margin: 8px 0 22px;
+}
+.granary-legend {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px;
+    margin-bottom: 18px;
+}
+.granary-legend > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.granary-key {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+}
+.granary-key i {
+    width: 12px;
+    height: 12px;
+    flex: 0 0 12px;
+    border-radius: 2px;
+}
+.granary-legend strong {
+    font-size: 26px;
+    font-weight: 650;
+}
+.granary-legend > div > span:last-child {
+    font-size: 12px;
+    color: var(--muted);
+}
+.granary-note {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+}
+.ration-details {
+    border-top: 1px solid var(--line);
+    margin-top: 22px;
+    padding-top: 16px;
+}
+.ration-details > summary {
+    font-size: 14px;
+    font-weight: 600;
+}
+.grain-mode-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 16px 0 8px;
+    font-size: 14px;
+}
+.grain-mode-control input {
+    accent-color: var(--green);
+}
+.ration-details[open] > summary {
+    margin-bottom: 18px;
+}
+@media (max-width: 760px) {
+    .granary-total {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .granary-legend {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+    .granary-legend > div {
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--line);
+    }
+    .granary-scale {
+        font-size: 11px;
+    }
+}
+.food-inventory-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin: 24px 0 14px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+}
+.food-inventory-heading h3 {
+    font-size: 19px;
+}
+.food-inventory-heading span {
+    font-size: 13px;
+    color: var(--muted);
+}
+.food-inventory-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+.food-inventory-item {
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fafbf5;
+    min-width: 0;
+}
+.food-inventory-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.food-inventory-title h3 {
+    font-size: 16px;
+}
+.food-inventory-title strong {
+    font-size: 21px;
+}
+.food-inventory-track {
+    height: 12px;
+    margin: 14px 0;
+    border-radius: 3px;
+}
+.food-inventory-item dl {
+    margin: 0;
+    font-size: 13px;
+}
+.food-inventory-item dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 6px 0;
+}
+.food-inventory-item dt {
+    color: var(--muted);
+}
+.food-inventory-item dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.food-inventory-expense {
+    color: var(--danger);
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+}
+.food-inventory-remaining {
+    font-weight: 650;
+}
+.food-inventory-item .danger-text {
+    font-size: 12px;
+    margin-top: 10px;
+}
+.construction-project {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+}
+.construction-project progress,
+.site-panel input[type="range"] {
+    display: block;
+    width: 100%;
+    margin: 12px 0;
+    accent-color: #355f44;
+}
+#materials input[type="range"] {
+    display: block;
+    width: min(100%, 560px);
+    margin: 12px 0;
+    accent-color: #355f44;
+}
+.stock-marker {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    color: #213c2b;
+    font-size: 12px;
+}
+.cell-stocks {
+    padding: 12px 0;
+    border-block: 1px solid var(--line);
+    margin-block: 12px;
+}
+.cell-stocks label {
+    display: block;
+    margin: 10px 0;
+}
+.cell-stocks select,
+.cell-stocks input {
+    display: block;
+    width: 100%;
+    padding: 8px;
+    margin-top: 4px;
+}
+@media (max-width: 1050px) {
+    .food-inventory-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 760px) {
+    .food-inventory-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.work-queue td {
+    vertical-align: top;
+}
+.work-queue td small {
+    display: block;
+    margin-top: 5px;
+    color: var(--muted);
+}
+.work-queue select {
+    min-width: 115px;
+}
+
+/* A bounded game screen: only the active panel and map can scroll. */
+html,
+body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+.game-screen {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 1024px;
+    max-width: 1440px;
+    margin-inline: auto;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    font-size: 13px;
+}
+.game-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 5px 10px;
+    background: #203b2f;
+    color: #e5eadc;
+    min-width: 0;
+}
+.game-toolbar > strong {
+    font-size: 16px;
+}
+.game-toolbar > span {
+    font-size: 12px;
+}
+.game-toolbar .button {
+    margin-left: auto;
+    color: inherit;
+    border-color: #718574;
+}
+.game-tabs {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 3px;
+    padding: 4px 6px;
+    background: #e7e9dd;
+}
+.game-tabs a {
+    display: grid;
+    place-items: center;
+    min-height: 40px;
+    padding: 4px;
+    text-align: center;
+    border-radius: 4px;
+    font-size: 12px;
+}
+.game-tabs a[aria-current="page"] {
+    background: var(--green);
+    color: white;
+}
+.game-tabs a:hover {
+    background: #d5dcc8;
+    color: var(--ink);
+}
+.game-content {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 6px;
+}
+.game-page {
+    height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    min-width: 0;
+    min-height: 0;
+}
+.game-page[hidden] {
+    display: none;
+}
+.game-screen .panel {
+    padding: 10px;
+    margin: 0 0 6px;
+    border-radius: 5px;
+}
+.game-screen h2 {
+    font:
+        650 19px/1.25 "Segoe UI",
+        sans-serif;
+}
+.game-screen h3 {
+    font-size: 13px;
+}
+.game-screen .section-heading {
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.game-screen .section-heading .eyebrow {
+    display: none;
+}
+.game-screen .eyebrow {
+    margin-bottom: 3px;
+    letter-spacing: 0.5px;
+}
+.game-screen .muted {
+    line-height: 1.4;
+}
+.game-screen .button {
+    min-height: 40px;
+    padding: 7px 10px;
+    font-size: 13px;
+}
+.game-screen select,
+.game-screen input:not([type="checkbox"]):not([type="range"]) {
+    min-height: 36px;
+    max-width: 100%;
+    font: inherit;
+}
+.game-screen .table-scroll {
+    margin: 8px 0;
+}
+.game-screen th,
+.game-screen td {
+    padding: 7px 6px;
+}
+.game-screen .small-tag {
+    padding: 3px 5px;
+}
+.game-screen .source-note {
+    margin-top: 6px;
+}
+.game-screen .construction-project {
+    padding: 8px 0;
+}
+.game-screen .construction-project progress {
+    margin: 6px 0;
+}
+.game-screen .cell-stocks {
+    padding: 7px 0;
+    margin-block: 8px;
+}
+.game-screen .cell-stocks label {
+    margin: 6px 0;
+}
+.game-screen .cell-stocks select,
+.game-screen .cell-stocks input {
+    padding: 5px;
+}
+.game-screen .site-panel > .muted {
+    margin-top: 5px;
+}
+.game-screen .empty-state {
+    padding: 14px;
+}
+.game-screen .farm-stats {
+    gap: 6px;
+    margin: 8px 0;
+}
+.game-screen .farm-stats > div {
+    padding: 8px;
+}
+.game-screen .farm-stats strong {
+    font:
+        650 21px "Segoe UI",
+        sans-serif;
+    margin: 3px 0;
+}
+.game-screen .farm-controls {
+    margin: 8px 0;
+    gap: 10px;
+}
+.game-screen .crop-timeline {
+    margin: 8px 0;
+    gap: 4px;
+}
+.game-screen .crop-timeline span {
+    padding: 7px 4px;
+}
+.game-screen .grain-balance {
+    padding: 8px;
+}
+.game-screen .granary-total {
+    margin-bottom: 8px;
+    gap: 6px;
+    flex-direction: row;
+    align-items: baseline;
+}
+.game-screen .granary-total p strong {
+    font-size: 28px;
+}
+.game-screen .granary-track {
+    height: 24px;
+}
+.game-screen .granary-scale {
+    margin: 4px 0 8px;
+}
+.game-screen .granary-legend {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.game-screen .granary-legend > div {
+    gap: 3px;
+    padding-bottom: 0;
+    border: 0;
+}
+.game-screen .granary-legend strong {
+    font-size: 21px;
+}
+.game-screen .granary-key {
+    font-size: 12px;
+    gap: 5px;
+}
+.game-screen .food-inventory-heading {
+    margin: 10px 0 8px;
+    padding-top: 8px;
+}
+.game-screen .food-inventory-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.game-screen .food-inventory-item {
+    padding: 8px;
+}
+.game-screen .food-inventory-item dl {
+    font-size: 12px;
+}
+.game-screen .food-inventory-title strong {
+    font-size: 18px;
+}
+.game-screen .food-inventory-track {
+    height: 10px;
+    margin: 8px 0;
+}
+.game-screen .ration-details {
+    margin-top: 10px;
+    padding-top: 8px;
+}
+.game-screen .nutrition-grid {
+    gap: 6px;
+}
+.game-screen .nutrition-card {
+    padding: 8px;
+}
+.game-screen .population-totals {
+    padding: 10px 0;
+    margin-top: 10px;
+}
+.game-screen .map-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 0.85fr);
+    gap: 6px;
+    overflow: hidden;
+    scrollbar-gutter: auto;
+}
+.game-screen .territory-panel {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+}
+.game-screen .map-scroll {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    margin-top: 6px;
+    overscroll-behavior: contain;
+}
+.game-screen .map-scroll .map {
+    min-width: 620px;
+}
+.game-screen .map-legend {
+    gap: 10px;
+    margin-top: 5px;
+}
+.game-screen .map-footnote {
+    display: none;
+}
+.cell-pane {
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+.game-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px max(8px, env(safe-area-inset-right))
+        max(5px, env(safe-area-inset-bottom)) 10px;
+    border-top: 1px solid var(--line);
+    background: #fffef8;
+    color: var(--ink);
+    font-size: 13px;
+    letter-spacing: 0;
+}
+.game-footer .button {
+    min-width: 175px;
+}
+@media (max-width: 900px) {
+    .game-tabs {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .game-screen .map-page {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 45%) minmax(0, 1fr);
+    }
+    .game-screen .farm-stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+@media (max-width: 480px) {
+    .game-toolbar {
+        gap: 6px;
+    }
+    .game-toolbar > strong {
+        font-size: 14px;
+    }
+    .game-toolbar > span {
+        font-size: 11px;
+    }
+    .game-screen .food-inventory-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .game-screen .granary-legend {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .game-screen .granary-total {
+        flex-wrap: wrap;
+    }
+}
+
+.game-screen .game-page[hidden] {
+    display: none;
+}
+.game-footer > span {
+    margin: 0;
+}
+
+.game-screen .building {
+    flex-wrap: wrap;
+}
+.game-screen .building > details {
+    flex-basis: 100%;
+    max-width: 100%;
+}
