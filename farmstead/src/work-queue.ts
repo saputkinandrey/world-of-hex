@@ -20,6 +20,7 @@ export interface WorkExecutionInput {
 type TaskProvider = (order: readonly string[]) => WorkJob[];
 type TaskExecutor = (input: WorkExecutionInput) => LabourBudget;
 interface WorkQueueInput {
+    overhead?: (task: WorkJob) => number;
     order: readonly string[];
     budget: LabourBudget;
     tasks: TaskProvider;
@@ -73,7 +74,7 @@ export function runWorkQueue(input: WorkQueueInput): WorkQueueResult {
             Math.max(
                 WORK_QUANTUM_PERSON_DAYS,
                 task.minimumProgressPersonDays ?? 0,
-            ),
+            ) + (input.overhead?.(task) ?? 0),
             budget.availablePersonDays - budget.usedPersonDays,
         );
         const next = input.execute({ task, budget, labourLimit: limit });

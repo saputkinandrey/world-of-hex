@@ -13,6 +13,7 @@ for (const args of [
     [
         "--test",
         "scripts/settlement.test.mjs",
+        "scripts/mobility.test.mjs",
         "scripts/simulation-worker.test.mjs",
         "scripts/resource-index.test.mjs",
         "scripts/projects.test.mjs",

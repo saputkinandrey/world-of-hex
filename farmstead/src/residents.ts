@@ -1,3 +1,4 @@
+import { generateHumanAttributes } from "@wohex/domain-data/rps/characters";
 import type { Household, Resident } from "./scenario-types";
 import { startingProfessions } from "./resident-professions";
 
@@ -73,6 +74,11 @@ export function createResidents(
     households: readonly Household[],
     seed: number,
 ): Resident[] {
+    let attributeSeed = (seed ^ 0x43484152) >>> 0;
+    const attributeRandom = () => {
+        attributeSeed = (Math.imul(attributeSeed, 1664525) + 1013904223) >>> 0;
+        return attributeSeed / 4294967296;
+    };
     let value = seed >>> 0;
     const random = () => {
         value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
@@ -89,6 +95,7 @@ export function createResidents(
                 return {
                     id: `${family.id}:${ageBandId}:${index + 1}`,
                     householdId: family.id,
+                    attributes: generateHumanAttributes(attributeRandom),
                     name: names[gender][used[gender]++ % names[gender].length],
                     gender,
                     ageBandId,

@@ -21,6 +21,7 @@ export {
 export {
     applyCommandLens,
     generateFighterProfile,
+    generateHumanAttributes,
     getPrimaryCombatSkill,
     getProfileLeveledAdvantageLevel,
     getSkillLevel,

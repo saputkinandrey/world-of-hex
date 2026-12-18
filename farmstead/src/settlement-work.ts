@@ -1,3 +1,5 @@
+import { createMobileLabour } from "./mobile-labour";
+import type { MobilityState } from "./mobility";
 import { InventoryObservation } from "./inventory-observation";
 import type { ResourceTransaction } from "./journal-events";
 import type { ResourceMovement } from "./process-runtime";
@@ -46,6 +48,7 @@ import {
 import { syncSowingReservation } from "./stock-reservations";
 
 interface SettlementWorkInput {
+    mobility?: MobilityState;
     observation?: InventoryObservation;
     territory: TerritoryState;
     reservations: readonly StockReservation[];
@@ -446,7 +449,24 @@ function runSettlementWork(
         construction: executeConstruction,
         field: executeField,
     };
+    const allocateLabour = input.mobility
+        ? createMobileLabour(scenario, input.mobility)
+        : null;
+    const workPlace = (task: WorkJob): string => {
+        if (task.kind === "hauling")
+            return hauling.orders.find((order) => order.id === task.entityId)!
+                .fromTileId;
+        if (task.kind === "construction")
+            return construction.projects.find(
+                (project) => project.id === task.entityId,
+            )!.tileId;
+        if (task.kind === "field")
+            return scenario.fields.find((field) => field.id === task.entityId)!
+                .tileId;
+        return task.entityId;
+    };
     const queue = runWorkQueue({
+        overhead: (task) => allocateLabour?.overhead(workPlace(task)) ?? 0,
         order: work.order,
         budget: input.budget,
         tasks,
@@ -474,7 +494,22 @@ function runSettlementWork(
                 field?.tileId ??
                 haul?.toTileId ??
                 task.entityId;
-            const after = executors[task.kind](allocation);
+            const slice = allocateLabour?.allocate(
+                workPlace(task),
+                allocation.labourLimit,
+            );
+            const executed = executors[task.kind]({
+                ...allocation,
+                labourLimit: slice?.productive ?? allocation.labourLimit,
+            });
+            const travel =
+                slice?.commit(
+                    executed.usedPersonDays - budget.usedPersonDays,
+                ) ?? 0;
+            const after = {
+                ...executed,
+                usedPersonDays: executed.usedPersonDays + travel,
+            };
             const personDays = after.usedPersonDays - budget.usedPersonDays;
             const changes = observation.since(start);
             if (personDays > 0 || changes.length) {

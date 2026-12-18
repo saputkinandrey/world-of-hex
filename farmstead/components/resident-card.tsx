@@ -1,3 +1,4 @@
+import { ResidentMobility } from "./resident-mobility";
 import type { Resident } from "../src/scenario-types";
 import { residentProfessions } from "../src/resident-professions";
 import { KitDialog, Paper, type GameViewProps } from "./ui-kit";
@@ -50,6 +51,7 @@ export function ResidentCard(props: ResidentCardProps) {
                 </Paper>
             )}
             <div className="kit-dialog-body">
+                <ResidentMobility {...props} resident={resident} />
                 <div className="resident-card-nutrition">
                     <p className="kit-caption">Суточное питание</p>
                     <Nutrition report={nutrition} />
