@@ -176,7 +176,8 @@ test("water replenishment appearing during the next turn is visible and reconcil
     assert.ok(upcoming.some((row) => row.job.kind === "production"));
     assert.ok(upcoming.some((row) => row.job.kind === "hauling"));
     close(
-        view.queue.reduce((sum, row) => sum + row.personDays, 0),
+        view.queue.reduce((sum, row) => sum + row.personDays, 0) +
+            forecast.usedTravelPersonDays,
         forecast.labourBudget.usedPersonDays,
     );
     assert.equal(

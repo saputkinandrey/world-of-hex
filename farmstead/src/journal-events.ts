@@ -14,6 +14,7 @@ export interface JournalWorkEvent {
     tileId: string;
     fromTileId?: string;
     personDays: number;
+    travelPersonDays?: number;
     completed: boolean;
     movements: readonly ResourceMovement[];
 }

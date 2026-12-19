@@ -1,3 +1,4 @@
+import { haulingWorkRate } from "./hauling-mobility";
 import { createMobileLabour } from "./mobile-labour";
 import type { MobilityState } from "./mobility";
 import { InventoryObservation } from "./inventory-observation";
@@ -33,6 +34,7 @@ import type { WorkState, WorkJob } from "./work-jobs";
 import { currentWeekOfYear, currentYear } from "./agriculture";
 import {
     runWorkQueue,
+    WORK_QUANTUM_PERSON_DAYS,
     type WorkExecutionInput,
     type WorkQueueResult,
 } from "./work-queue";
@@ -47,8 +49,12 @@ import {
 } from "./territory-state";
 import { syncSowingReservation } from "./stock-reservations";
 
+interface MobileWorkExecutionInput extends WorkExecutionInput {
+    haulingRate?: number;
+}
 interface SettlementWorkInput {
     mobility?: MobilityState;
+    occupiedDays?: ReadonlyMap<string, number>;
     observation?: InventoryObservation;
     territory: TerritoryState;
     reservations: readonly StockReservation[];
@@ -274,12 +280,14 @@ function runSettlementWork(
         task,
         budget,
         labourLimit,
-    }: WorkExecutionInput): LabourBudget => {
+        haulingRate = 1,
+    }: MobileWorkExecutionInput): LabourBudget => {
         const order = hauling.orders.find(
             (entry) => entry.id === task.entityId,
         )!;
         const result = advanceHauling({
             hauling: { orders: [order] },
+            workRate: haulingRate,
             scenario,
             sites: sites(),
             inventories,
@@ -288,7 +296,8 @@ function runSettlementWork(
                 labourLimit,
                 ((resourceLimits.get(task.id) ?? 0) *
                     order.work.requiredPersonDays) /
-                    order.work.requiredInput,
+                    order.work.requiredInput /
+                    haulingRate,
             ),
         });
         hauling = {
@@ -442,7 +451,7 @@ function runSettlementWork(
     };
     const executors: Record<
         WorkJob["kind"],
-        (allocation: WorkExecutionInput) => LabourBudget
+        (allocation: MobileWorkExecutionInput) => LabourBudget
     > = {
         production: executeProduction,
         hauling: executeHauling,
@@ -450,7 +459,7 @@ function runSettlementWork(
         field: executeField,
     };
     const allocateLabour = input.mobility
-        ? createMobileLabour(scenario, input.mobility)
+        ? createMobileLabour(scenario, input.mobility, input.occupiedDays)
         : null;
     const workPlace = (task: WorkJob): string => {
         if (task.kind === "hauling")
@@ -466,7 +475,14 @@ function runSettlementWork(
         return task.entityId;
     };
     const queue = runWorkQueue({
-        overhead: (task) => allocateLabour?.overhead(workPlace(task)) ?? 0,
+        overhead: (task) =>
+            allocateLabour?.overhead(
+                workPlace(task),
+                Math.max(
+                    WORK_QUANTUM_PERSON_DAYS,
+                    task.minimumProgressPersonDays ?? 0,
+                ),
+            ) ?? 0,
         order: work.order,
         budget: input.budget,
         tasks,
@@ -497,20 +513,42 @@ function runSettlementWork(
             const slice = allocateLabour?.allocate(
                 workPlace(task),
                 allocation.labourLimit,
+                haul
+                    ? (actor) => haulingWorkRate(actor, haul, scenario) > 0
+                    : undefined,
+                !!haul,
             );
             const executed = executors[task.kind]({
                 ...allocation,
                 labourLimit: slice?.productive ?? allocation.labourLimit,
+                haulingRate:
+                    haul && slice?.actor
+                        ? haulingWorkRate(slice.actor, haul, scenario)
+                        : 1,
             });
             const travel =
                 slice?.commit(
                     executed.usedPersonDays - budget.usedPersonDays,
                 ) ?? 0;
+            if (travel > 0)
+                work = {
+                    ...work,
+                    jobs: work.jobs.map((job) =>
+                        job.id === task.id
+                            ? {
+                                  ...job,
+                                  travelPersonDays:
+                                      (job.travelPersonDays ?? 0) + travel,
+                              }
+                            : job,
+                    ),
+                };
             const after = {
                 ...executed,
                 usedPersonDays: executed.usedPersonDays + travel,
+                travelPersonDays: travel,
             };
-            const personDays = after.usedPersonDays - budget.usedPersonDays;
+            const personDays = executed.usedPersonDays - budget.usedPersonDays;
             const changes = observation.since(start);
             if (personDays > 0 || changes.length) {
                 const previous = workEvents.get(task.id);
@@ -524,6 +562,8 @@ function runSettlementWork(
                     tileId,
                     fromTileId: haul?.fromTileId,
                     personDays: (previous?.personDays ?? 0) + personDays,
+                    travelPersonDays:
+                        (previous?.travelPersonDays ?? 0) + travel,
                     completed:
                         work.jobs.find((entry) => entry.id === task.id)
                             ?.status === "completed",

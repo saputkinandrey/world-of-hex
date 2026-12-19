@@ -202,3 +202,100 @@ test("individual labour ledger excludes travellers and cannot spend a worker twi
         0,
     );
 });
+
+test("arrival releases the exact remaining interval; contiguous work does not repeat a commute", () => {
+    const base = createSettlerScenario(5),
+        resident = base.residents.find((r) => r.ageBandId === "adults");
+    const scenario = { ...base, residents: [resident] },
+        state = createFarmstead(scenario);
+    const home = scenario.settlementTileId;
+    const ledger = createMobileLabour(
+        scenario,
+        state.mobility,
+        new Map([[resident.id, 0.5]]),
+    );
+    const part = ledger.allocate(home, 10);
+    assert.equal(part.productive, DAYS_PER_WEEK - 0.5);
+    part.commit(part.productive);
+    assert.equal(ledger.allocate(home, 10).productive, 0);
+    const destination = m
+        .farmsteadRoute(
+            scenario,
+            home,
+            scenario.tiles.find((t) => t.id !== home && t.terrain !== "river")
+                .id,
+        )
+        .at(-1).to.placeId;
+    const travelLedger = createMobileLabour(scenario, state.mobility);
+    const first = travelLedger.allocate(
+        destination,
+        1 + travelLedger.overhead(destination),
+    );
+    assert.ok(first.commit(first.productive) > 0);
+    const second = travelLedger.allocate(destination, 1);
+    assert.equal(second.commit(second.productive), 0);
+});
+
+test("aggregate hauling uses the assigned actor's loaded Move and conserves stock", () => {
+    const {
+        createHaulOrder,
+        advanceHauling,
+    } = require("../tmp/commonjs/farmstead/src/hauling.js");
+    const {
+        haulingWorkRate,
+    } = require("../tmp/commonjs/farmstead/src/hauling-mobility.js");
+    const {
+        changeResource,
+        cellInventory,
+    } = require("../tmp/commonjs/farmstead/src/cell-inventory.js");
+    const { TIMBER_ID } = require("../tmp/commonjs/farmstead/src/materials.js");
+    const scenario = createSettlerScenario(5),
+        state = createFarmstead(scenario);
+    const from = scenario.settlementTileId,
+        to = scenario.tiles[0].id;
+    const order = createHaulOrder(
+        { fromTileId: from, toTileId: to, goodId: TIMBER_ID, quantity: 100 },
+        scenario,
+        1,
+    );
+    const light = { ...state.mobility.actors[0], profile };
+    const heavy = { ...light, profile: { ...profile, loadKg: 30 } };
+    const lightRate = haulingWorkRate(light, order, scenario),
+        heavyRate = haulingWorkRate(heavy, order, scenario);
+    assert.ok(lightRate > heavyRate && heavyRate > 0);
+    assert.equal(
+        haulingWorkRate(
+            { ...light, profile: { ...profile, loadKg: 101 } },
+            order,
+            scenario,
+        ),
+        0,
+    );
+    const inventories = changeResource(state.inventories, from, TIMBER_ID, 100);
+    const run = (rate) =>
+        advanceHauling({
+            hauling: { orders: [order] },
+            inventories,
+            scenario,
+            sites: state.sites,
+            budget: { availablePersonDays: 0.2, usedPersonDays: 0 },
+            labourLimit: 0.2,
+            workRate: rate,
+        });
+    const fast = run(lightRate),
+        slow = run(heavyRate);
+    assert.ok(fast.movedKg > slow.movedKg);
+    for (const result of [fast, slow]) {
+        assert.ok(result.budget.usedPersonDays <= 0.2 + 1e-9);
+        assert.ok(
+            Math.abs(
+                (cellInventory(result.inventories, from).materials[TIMBER_ID] ??
+                    0) +
+                    (cellInventory(result.inventories, to).materials[
+                        TIMBER_ID
+                    ] ?? 0) -
+                    100,
+            ) < 1e-8,
+        );
+    }
+});

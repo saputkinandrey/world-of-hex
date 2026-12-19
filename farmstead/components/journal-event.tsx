@@ -53,6 +53,13 @@ export function JournalEventContent({ event, scenario }: JournalEventProps) {
                 Клетка {coordinates(event.tileId)}
                 {" · "}
                 {formatPersonDays(event.personDays)} трудодня
+                {!!event.travelPersonDays && (
+                    <>
+                        {" "}
+                        · дорога {formatPersonDays(event.travelPersonDays)}{" "}
+                        трудодня
+                    </>
+                )}
                 {event.completed && " · завершено"}
             </p>
             <ResourceMovementSummary movements={event.movements} />

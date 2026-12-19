@@ -9,16 +9,23 @@ import {
 } from "./mobility";
 export interface LabourSlice {
     productive: number;
+    actor?: MobileActor;
     commit: (productive: number) => number;
 }
 export interface MobileLabour {
-    overhead: (tileId: string) => number;
-    allocate: (tileId: string, limit: number) => LabourSlice;
+    overhead: (tileId: string, productive?: number) => number;
+    allocate: (
+        tileId: string,
+        limit: number,
+        eligible?: (actor: MobileActor) => boolean,
+        single?: boolean,
+    ) => LabourSlice;
 }
 interface Worker {
     actor: MobileActor;
     factor: number;
     days: number;
+    lastTile?: string;
 }
 interface Portion {
     worker: Worker;
@@ -28,6 +35,7 @@ interface Portion {
 export function createMobileLabour(
     scenario: FarmsteadScenario,
     mobility: MobilityState,
+    occupiedDays: ReadonlyMap<string, number> = new Map(),
 ): MobileLabour {
     const workers: Worker[] = scenario.residents
         .map((resident) => ({
@@ -38,7 +46,10 @@ export function createMobileLabour(
                     (group) => group.id === resident.ageBandId,
                 )!.ageBand.workforceMultiplier,
             ),
-            days: DAYS_PER_WEEK,
+            days: Math.max(
+                0,
+                DAYS_PER_WEEK - (occupiedDays.get(resident.id) ?? 0),
+            ),
         }))
         .filter(
             (worker) =>
@@ -48,6 +59,7 @@ export function createMobileLabour(
         );
     const costs = new Map<string, number>();
     const commuteDays = (worker: Worker, tileId: string): number => {
+        if (worker.lastTile === tileId) return 0;
         const actor = worker.actor;
         if (
             actor.position.kind !== "place" ||
@@ -70,7 +82,11 @@ export function createMobileLabour(
             (sum, segment) =>
                 sum +
                 (2 * segment.meters) /
-                    segmentMetersPerDay(actor.profile!, segment, "hiking"),
+                    segmentMetersPerDay(
+                        { ...actor.profile!, hikingSucceeded: false },
+                        segment,
+                        "hiking",
+                    ),
             0,
         );
         costs.set(key, cost);
@@ -79,17 +95,28 @@ export function createMobileLabour(
     const candidates = (tileId: string): Worker[] =>
         workers.filter((worker) => worker.days > commuteDays(worker, tileId));
     return {
-        overhead: (tileId) =>
-            candidates(tileId).reduce(
-                (sum, worker) =>
-                    sum + commuteDays(worker, tileId) * worker.factor,
-                0,
-            ),
-        allocate: (tileId, limit) => {
+        overhead: (tileId, productive = 1) => {
+            let remaining = productive,
+                travel = 0;
+            for (const worker of candidates(tileId)) {
+                const commute = commuteDays(worker, tileId);
+                const work = Math.min(
+                    worker.days - commute,
+                    remaining / worker.factor,
+                );
+                if (work <= 0) continue;
+                travel += commute * worker.factor;
+                remaining -= work * worker.factor;
+                if (remaining <= 1e-9) break;
+            }
+            return travel;
+        },
+        allocate: (tileId, limit, eligible, single = false) => {
             let travel = 0,
                 productive = 0;
             const portions: Portion[] = [];
             for (const worker of candidates(tileId)) {
+                if (eligible && !eligible(worker.actor)) continue;
                 const commute = commuteDays(worker, tileId);
                 const work = Math.min(
                     worker.days - commute,
@@ -99,10 +126,11 @@ export function createMobileLabour(
                 portions.push({ worker, work, commute });
                 productive += work * worker.factor;
                 travel += commute * worker.factor;
-                if (productive + travel >= limit - 1e-9) break;
+                if (single || productive + travel >= limit - 1e-9) break;
             }
             return {
                 productive,
+                actor: portions[0]?.worker.actor,
                 commit: (used) => {
                     let left = used,
                         chargedTravel = 0;
@@ -113,6 +141,7 @@ export function createMobileLabour(
                         );
                         if (work > 0) {
                             portion.worker.days -= work + portion.commute;
+                            portion.worker.lastTile = tileId;
                             chargedTravel +=
                                 portion.commute * portion.worker.factor;
                         }

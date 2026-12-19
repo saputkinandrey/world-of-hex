@@ -40,6 +40,13 @@ export function WorkView({ state, forecast, onCommand }: GameViewProps) {
                     трудодней
                 </strong>
                 <span>План на следующую неделю · один общий запас труда</span>
+                {forecast.usedTravelPersonDays > 0 && (
+                    <span>
+                        В том числе дорога к работам:{" "}
+                        {formatPersonDays(forecast.usedTravelPersonDays)}{" "}
+                        трудодня
+                    </span>
+                )}
                 <Meter
                     value={forecast.labourBudget.usedPersonDays}
                     max={forecast.labourBudget.availablePersonDays}

@@ -40,6 +40,7 @@ export interface WorkJob {
     requestedOutput: number | null;
     producedOutput: number;
     usedPersonDays: number;
+    travelPersonDays?: number;
 }
 export interface WorkState {
     jobs: WorkJob[];
@@ -67,6 +68,9 @@ export function defineJob(
                 : workPriorities.normal),
         producedOutput: previous?.producedOutput ?? 0,
         usedPersonDays: previous?.usedPersonDays ?? 0,
+        ...(previous?.travelPersonDays
+            ? { travelPersonDays: previous.travelPersonDays }
+            : {}),
     };
 }
 export function dependencyBlocker(

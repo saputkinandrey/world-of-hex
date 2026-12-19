@@ -79,6 +79,56 @@ const withWorkforce = (scenario, workforce) => ({
         },
     })),
 });
+// A fixture for cancellation/replanning tests: execute half of one delivery with
+// the real actor rate, instead of shrinking every person's productivity below one load.
+function withPartialHaul(state, scenario) {
+    const {
+        advanceHauling,
+    } = require("../tmp/commonjs/farmstead/src/hauling.js");
+    const {
+        haulingWorkRate,
+    } = require("../tmp/commonjs/farmstead/src/hauling-mobility.js");
+    const order = state.hauling.orders.find((order) => !order.cancelled);
+    const actor = state.mobility.actors.find(
+        (actor) => actor.profile && haulingWorkRate(actor, order, scenario) > 0,
+    );
+    const rate = haulingWorkRate(actor, order, scenario);
+    const limit = order.work.requiredPersonDays / rate / 2;
+    const result = advanceHauling({
+        hauling: { orders: [order] },
+        scenario,
+        sites: state.sites,
+        inventories: state.inventories,
+        budget: { availablePersonDays: limit, usedPersonDays: 0 },
+        labourLimit: limit,
+        workRate: rate,
+    });
+    const output =
+        order.work.totalOutput -
+        remainingHaulQuantity(result.hauling.orders[0]);
+    return projectFarmsteadState({
+        ...state,
+        inventories: result.inventories,
+        hauling: {
+            orders: state.hauling.orders.map((entry) =>
+                entry.id === order.id ? result.hauling.orders[0] : entry,
+            ),
+        },
+        work: {
+            ...state.work,
+            jobs: state.work.jobs.map((job) =>
+                job.id === `haul:${order.id}`
+                    ? {
+                          ...job,
+                          usedPersonDays:
+                              job.usedPersonDays + result.budget.usedPersonDays,
+                          producedOutput: output,
+                      }
+                    : job,
+            ),
+        },
+    });
+}
 const close = (actual, expected) =>
     assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
 
@@ -696,6 +746,9 @@ test("no workers stall work, half labour extends phases, and missing seeds allow
     state = nextWeek(state, withWorkforce(levktry, 3.5));
     assert.equal(summary(state).phase, "sowing");
     state = nextWeek(state, withWorkforce(levktry, 3.5));
+    assert.equal(summary(state).phase, "sowing");
+    assert.ok(state.journal[0].usedTravelPersonDays > 0);
+    state = nextWeek(state, withWorkforce(levktry, 3.5));
     assert.equal(summary(state).phase, "growing");
     let slow = applyCommand(matureCrop(), levktry, { type: "start-harvest" });
     for (let i = 0; i < 3; i++)
@@ -937,14 +990,17 @@ test("sowing consumes only performed work and seed; each completed field records
     close(summary(state).sowingPersonDays, 0);
     assert.ok(state.fields.plots.every((plot) => plot.sownAtWeek === null));
     const forecast = previewWeek(state, withWorkforce(levktry, 5));
-    close(forecast.usedFieldPersonDays, 25);
-    close(forecast.seedConsumedKg, 1312.5);
+    const firstWork = forecast.usedFieldPersonDays;
+    const firstSeed = firstWork * 52.5; // Existing barley sowing norm: kg per performed person-day.
+    assert.ok(firstWork > 24 && firstWork < 25);
+    assert.ok(forecast.usedTravelPersonDays > 0);
+    close(forecast.seedConsumedKg, firstSeed);
     close(forecast.labourBudget.availablePersonDays, 5 * DAYS_PER_WEEK);
     const before = structuredClone(state);
     state = nextWeek(state, withWorkforce(levktry, 5));
     assert.deepEqual(before.stock, initial.stock);
     assert.deepEqual(state.journal[0], forecast);
-    close(summary(state).sowingPersonDays, 25);
+    close(summary(state).sowingPersonDays, firstWork);
     const food =
         state.journal[0].lines.find((line) => line.goodId === grainId)
             .consumed * getGoodMassKg(grainId);
@@ -953,7 +1009,7 @@ test("sowing consumes only performed work and seed; each completed field records
     ).massKg;
     close(
         (before.stock[grainId] - state.stock[grainId]) * getGoodMassKg(grainId),
-        food + decay + 1312.5,
+        food + decay + firstSeed,
     );
     assert.equal(
         state.fields.plots.filter((plot) => plot.sownAtWeek === 4).length,
@@ -963,8 +1019,11 @@ test("sowing consumes only performed work and seed; each completed field records
     assert.equal(state.fields.plots[4].cohorts.length, 1);
     state = nextWeek(state, withWorkforce(levktry, 5));
     const plan = getFieldPlan(levktry);
-    close(state.journal[0].usedFieldPersonDays, plan.sowingPersonDays - 25);
-    close(state.journal[0].seedConsumedKg, plan.seedKg - 1312.5);
+    close(
+        state.journal[0].usedFieldPersonDays,
+        plan.sowingPersonDays - firstWork,
+    );
+    close(state.journal[0].seedConsumedKg, plan.seedKg - firstSeed);
     close(summary(state).sowingPersonDays, plan.sowingPersonDays);
     assert.equal(
         state.fields.plots.filter((plot) =>
@@ -1599,7 +1658,8 @@ test("field work and construction cannot spend the same labour, and invalid site
     close(
         report.usedFieldPersonDays +
             report.usedLoggingPersonDays +
-            report.usedConstructionPersonDays,
+            report.usedConstructionPersonDays +
+            report.usedTravelPersonDays,
         report.labourBudget.usedPersonDays,
     );
     assert.ok(
@@ -1696,30 +1756,26 @@ test("logging produces shared timber only for performed work and does not affect
     const untouched = structuredClone(state);
     const forecast = previewWeek(state, scenario);
     assert.deepEqual(state, untouched);
-    close(
-        forecast.usedLoggingPersonDays,
-        summarizePopulation(scenario.population).workforce * DAYS_PER_WEEK,
+    assert.ok(forecast.usedLoggingPersonDays > 0);
+    assert.ok(
+        forecast.usedLoggingPersonDays + forecast.usedTravelPersonDays <=
+            forecast.labourBudget.availablePersonDays,
     );
+    assert.ok(forecast.usedTravelPersonDays > 0);
     close(
         forecast.producedTimberKg,
-        summarizePopulation(scenario.population).workforce *
-            DAYS_PER_WEEK *
-            TIMBER_KG_PER_PERSON_DAY,
+        forecast.usedLoggingPersonDays * TIMBER_KG_PER_PERSON_DAY,
     );
     const capacity = getFoodStore(
         scenario,
         state.stock,
         state.sites,
     ).capacityKg;
+    let actualWork = 0;
     for (let week = 1; week <= 3; week++) {
         state = applyCommand(state, scenario, { type: "advance-week" });
-        close(
-            timberKg(state.materials),
-            week *
-                summarizePopulation(scenario.population).workforce *
-                DAYS_PER_WEEK *
-                TIMBER_KG_PER_PERSON_DAY,
-        );
+        actualWork += state.journal[0].usedLoggingPersonDays;
+        close(timberKg(state.materials), actualWork * TIMBER_KG_PER_PERSON_DAY);
         assert.equal(state.journal[0].consumedTimberKg, 0);
         close(
             getFoodStore(scenario, state.stock, state.sites).capacityKg,
@@ -1877,7 +1933,8 @@ test("logging unlocks delivery and construction in the same shared queue without
     assert.ok(report.usedConstructionPersonDays > 0);
     close(
         report.workAllocations.reduce(
-            (sum, entry) => sum + entry.personDays,
+            (sum, entry) =>
+                sum + entry.personDays + (entry.travelPersonDays ?? 0),
             0,
         ),
         report.labourBudget.usedPersonDays,
@@ -2280,17 +2337,7 @@ test("automatic deliveries retain partial work, replan depleted sources and canc
     );
     state = withMaterials(state, { [TIMBER_ID]: 200 }, locations.far);
     state = settlerOrder(state, scenario, "wooden-house");
-    state = applyCommand(
-        state,
-        withWorkforce(
-            scenario,
-            state.hauling.orders.find((order) => !order.cancelled).work
-                .requiredPersonDays / 10,
-        ),
-        {
-            type: "advance-week",
-        },
-    );
+    state = withPartialHaul(state, scenario);
     const partial = state.hauling.orders[0];
     assert.ok(partial.work.completedPersonDays > 0);
     assert.ok(remainingHaulQuantity(partial) > 0);
@@ -2359,7 +2406,8 @@ test("a new construction site is supplied and completed from logging without man
         close(
             forecast.usedLoggingPersonDays +
                 forecast.usedHaulingPersonDays +
-                forecast.usedConstructionPersonDays,
+                forecast.usedConstructionPersonDays +
+                forecast.usedTravelPersonDays,
             forecast.labourBudget.usedPersonDays,
         );
         assert.ok(
@@ -2573,7 +2621,12 @@ test("logging consumes only local raw timber in proportion to actual labour and 
     const before = structuredClone(state);
     const forecast = previewWeek(state, scenario);
     assert.deepEqual(state, before);
-    close(forecast.producedTimberKg, 5 * TIMBER_KG_PER_PERSON_DAY);
+    assert.ok(forecast.usedLoggingPersonDays < 5);
+    assert.ok(forecast.usedTravelPersonDays > 0);
+    close(
+        forecast.producedTimberKg,
+        forecast.usedLoggingPersonDays * TIMBER_KG_PER_PERSON_DAY,
+    );
     state = applyCommand(state, scenario, { type: "advance-week" });
     assert.deepEqual(state.journal[0], forecast);
     close(
@@ -2787,7 +2840,8 @@ test("ordering construction creates persistent extraction and delivery jobs and 
         used += forecast.labourBudget.usedPersonDays;
         close(
             forecast.workAllocations.reduce(
-                (sum, entry) => sum + entry.personDays,
+                (sum, entry) =>
+                    sum + entry.personDays + (entry.travelPersonDays ?? 0),
                 0,
             ),
             forecast.labourBudget.usedPersonDays,
@@ -2800,7 +2854,11 @@ test("ordering construction creates persistent extraction and delivery jobs and 
     close(produced, estimateConstruction("wooden-house").woodKg);
     close(timberKg(state.materials), 0);
     close(
-        state.work.jobs.reduce((sum, job) => sum + job.usedPersonDays, 0),
+        state.work.jobs.reduce(
+            (sum, job) =>
+                sum + job.usedPersonDays + (job.travelPersonDays ?? 0),
+            0,
+        ),
         used,
     );
     close(
@@ -3344,15 +3402,17 @@ test("demand replenishment receives actual labour before low-priority hauling an
     state = reserveStock(state, scenario, scenario.settlementTileId, 20);
     state = applyCommand(state, scenario, { type: "advance-week" });
     assert.ok(state.journal[0].producedTimberKg > 0);
-    assert.ok(
-        !state.journal[0].workAllocations.some(
-            (entry) => entry.task.id === low.id,
-        ),
+    const allocations = state.journal[0].workAllocations;
+    const productionIndex = allocations.findIndex(
+        (entry) => entry.task.kind === "production",
     );
+    const lowIndex = allocations.findIndex((entry) => entry.task.id === low.id);
+    assert.ok(productionIndex >= 0);
+    assert.ok(lowIndex < 0 || productionIndex < lowIndex);
     state = applyCommand(state, scenario, { type: "advance-week" });
     close(localTimber(state, scenario.settlementTileId), 20);
     assert.ok(
-        state.journal[0].workAllocations.some(
+        [...allocations, ...state.journal[0].workAllocations].some(
             (entry) => entry.task.id === low.id && entry.personDays > 0,
         ),
     );
@@ -3724,10 +3784,12 @@ test("ordering a field reserves its whole footprint immediately while labour onl
     state = applyCommand(state, withWorkforce(scenario, 0.25), {
         type: "advance-week",
     });
-    close(state.journal[0].usedConstructionPersonDays, 1.25);
+    const firstWork = state.journal[0].usedConstructionPersonDays;
+    assert.ok(firstWork > 0 && firstWork < 1.25);
+    assert.ok(state.journal[0].usedTravelPersonDays > 0);
     close(
         state.construction.projects[0].graph.resources[PREPARED_FIELD_SPACE_ID],
-        acreSquareMeters / 2,
+        (acreSquareMeters * firstWork) / 2.5,
     );
     close(
         cellInventory(state.inventories, tile).naturalResources[
@@ -3741,7 +3803,7 @@ test("ordering a field reserves its whole footprint immediately while labour onl
     );
     assert.equal(state.territory.fields.length, 0);
     state = applyCommand(state, scenario, { type: "advance-week" });
-    close(state.journal[0].usedConstructionPersonDays, 1.25);
+    close(state.journal[0].usedConstructionPersonDays, 2.5 - firstWork);
     close(state.journal[0].seedConsumedKg, 0);
     close(
         state.construction.projects[0].graph.resources[PREPARED_FIELD_SPACE_ID],
@@ -3827,14 +3889,24 @@ test("field construction and logging compete by priority for one labour budget",
         jobId: build.id,
         priority: workPriorities.high,
     });
-    for (let turn = 0; turn < 2; turn++) {
+    let totalConstruction = 0;
+    for (
+        let turn = 0;
+        turn < 5 && state.territory.fields.length === 0;
+        turn++
+    ) {
         state = applyCommand(state, scenario, { type: "advance-week" });
-        close(state.journal[0].usedConstructionPersonDays, 1.25);
-        close(state.journal[0].usedLoggingPersonDays, 0);
+        totalConstruction += state.journal[0].usedConstructionPersonDays;
+        assert.ok(state.journal[0].labourBudget.usedPersonDays <= 1.25 + 1e-8);
+        if (state.territory.fields.length === 0)
+            close(state.journal[0].usedLoggingPersonDays, 0);
     }
+    assert.equal(state.territory.fields.length, 1);
+    close(totalConstruction, 2.5);
     state = applyCommand(state, scenario, { type: "advance-week" });
     close(state.journal[0].usedConstructionPersonDays, 0);
-    close(state.journal[0].usedLoggingPersonDays, 1.25);
+    assert.ok(state.journal[0].usedLoggingPersonDays > 0);
+    assert.ok(state.journal[0].usedLoggingPersonDays < 1.25);
 });
 
 test("cancelling a partial field uses construction cancellation, releases its actual footprint and preserves spent labour", () => {
@@ -3845,7 +3917,14 @@ test("cancelling a partial field uses construction cancellation, releases its ac
         type: "advance-week",
     });
     const project = state.construction.projects[0];
-    close(project.assembly.completedPersonDays, 1);
+    assert.ok(
+        project.assembly.completedPersonDays > 0 &&
+            project.assembly.completedPersonDays < 1,
+    );
+    close(
+        project.assembly.completedPersonDays,
+        state.journal[0].usedConstructionPersonDays,
+    );
     const before = structuredClone(state);
     state = abandonField(state, scenario, tile);
     close(
@@ -3867,7 +3946,10 @@ test("cancelling a partial field uses construction cancellation, releases its ac
         before.inventories[tile].materials,
     );
     assert.equal(state.construction.projects[0].cancelled, true);
-    close(state.construction.projects[0].assembly.completedPersonDays, 1);
+    close(
+        state.construction.projects[0].assembly.completedPersonDays,
+        project.assembly.completedPersonDays,
+    );
     assert.equal(
         state.work.jobs.find((job) => job.id === `build:${project.id}`).status,
         "cancelled",
@@ -4089,15 +4171,29 @@ const seedFieldFixture = (
     scenario,
     tile = deliveryLocations(scenario).otherSite,
 ) => {
-    let state = applyCommand(
-        createField(
-            createFarmstead(warmSeasonScenario(scenario)),
-            scenario,
-            tile,
-        ),
+    // Fixture preparation, before the supply scenario: a crew starts at the building site.
+    // The actual test starts with the existing field and the original roster at camp.
+    let state = createField(
+        createFarmstead(warmSeasonScenario(scenario)),
         scenario,
-        { type: "advance-week" },
+        tile,
     );
+    const initialMobility = state.mobility;
+    state = {
+        ...state,
+        mobility: {
+            actors: state.mobility.actors.map((actor) => ({
+                ...actor,
+                position: {
+                    kind: "place",
+                    spaceId: "farmstead",
+                    placeId: tile,
+                },
+            })),
+        },
+    };
+    state = applyCommand(state, scenario, { type: "advance-week" });
+    state = { ...state, mobility: initialMobility };
     state = withFoodStock(
         { ...state, diets: emptyDiets(state) },
         { [grainId]: 10000 },
@@ -4159,7 +4255,8 @@ test("sowing on an empty field creates an inherited-priority delivery and comple
     close(
         state.journal[0].labourBudget.usedPersonDays,
         state.journal[0].usedFieldPersonDays +
-            state.journal[0].usedHaulingPersonDays,
+            state.journal[0].usedHaulingPersonDays +
+            state.journal[0].usedTravelPersonDays,
     );
     close(cellInventory(state.inventories, tile).food[grainId] ?? 0, 0);
     const spoiled = state.journal[0].storageLosses
@@ -4328,17 +4425,7 @@ test("partial seed hauling is replanned from another source without losing deliv
     const scenario = createSettlerScenario(398971269);
     let { state, tile } = seedFieldFixture(scenario);
     state = applyCommand(state, scenario, { type: "start-sowing" });
-    state = applyCommand(
-        state,
-        withWorkforce(
-            scenario,
-            state.hauling.orders.find((order) => !order.cancelled).work
-                .requiredPersonDays / 10,
-        ),
-        {
-            type: "advance-week",
-        },
-    );
+    state = withPartialHaul(state, scenario);
     const order = state.hauling.orders.find((entry) => entry.consumerJobId);
     assert.ok(
         order.work.completedPersonDays > 0 && remainingHaulQuantity(order) > 0,
@@ -4398,17 +4485,7 @@ test("removing a field cancels its partial seed deliveries without refunding del
     const scenario = createSettlerScenario(398971269);
     let { state, tile } = seedFieldFixture(scenario);
     state = applyCommand(state, scenario, { type: "start-sowing" });
-    state = applyCommand(
-        state,
-        withWorkforce(
-            scenario,
-            state.hauling.orders.find((order) => !order.cancelled).work
-                .requiredPersonDays / 10,
-        ),
-        {
-            type: "advance-week",
-        },
-    );
+    state = withPartialHaul(state, scenario);
     const order = state.hauling.orders.find((entry) => entry.consumerJobId);
     const before = structuredClone(state);
     state = abandonField(state, scenario, tile);
@@ -4649,17 +4726,7 @@ test("cancelling a partially delivered building keeps delivered timber and hauli
         scenario,
         "wooden-house",
     );
-    state = applyCommand(
-        state,
-        withWorkforce(
-            scenario,
-            state.hauling.orders.find((order) => !order.cancelled).work
-                .requiredPersonDays / 10,
-        ),
-        {
-            type: "advance-week",
-        },
-    );
+    state = withPartialHaul(state, scenario);
     const order = state.hauling.orders[0];
     assert.ok(
         order.work.completedPersonDays > 0 && remainingHaulQuantity(order) > 0,

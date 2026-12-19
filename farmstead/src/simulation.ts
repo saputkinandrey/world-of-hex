@@ -95,6 +95,7 @@ import {
 export { getFood } from "./catalog";
 
 export interface WeekReport extends WeeklyConsumption {
+    usedTravelPersonDays: number;
     transactions: ResourceTransaction[];
     reservations: readonly StockReservation[];
     week: number;
@@ -388,7 +389,14 @@ function simulateObservedWeek(
         ],
     });
     const work = advanceSettlementWork({
-        mobility: state.mobility,
+        mobility: nutrition.mobility,
+        occupiedDays: new Map(
+            nutrition.mobility.actors.map((actor) => [
+                actor.id,
+                actor.spentDays -
+                    mobileActor(state.mobility, actor.id).spentDays,
+            ]),
+        ),
         observation,
         scenario,
         territory: state.territory,
@@ -462,6 +470,7 @@ function simulateObservedWeek(
             usedConstructionPersonDays: usedLabour("construction"),
             labourBudget: work.queue.budget,
             workAllocations: work.queue.allocations,
+            usedTravelPersonDays: work.queue.travelPersonDays,
             pendingWork: work.queue.pending,
             work: work.work,
             producedTimberKg: work.producedTimberKg,
