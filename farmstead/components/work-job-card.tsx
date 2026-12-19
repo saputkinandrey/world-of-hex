@@ -29,6 +29,18 @@ export function WorkJobCard({ row, history, onCommand }: WorkJobCardProps) {
         <Paper className="job-item">
             <div className="row-between">
                 <strong>{job.name}</strong>
+                {current?.kind === "inventory" && isActiveJob(current) && (
+                    <KitButton
+                        icon={76}
+                        aria-label={`Отменить: ${job.name}`}
+                        onClick={() =>
+                            onCommand({
+                                type: "cancel-inventory",
+                                jobId: current.id,
+                            })
+                        }
+                    />
+                )}
                 {current?.kind === "construction" && isActiveJob(current) && (
                     <KitButton
                         icon={76}

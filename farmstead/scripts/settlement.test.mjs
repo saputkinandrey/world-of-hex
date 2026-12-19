@@ -133,12 +133,13 @@ const wholeGrain = (quantity) =>
     Math.floor(quantity / grainStep + 1e-8) * grainStep;
 // Fixtures place resources explicitly; runtime processes never use total stock.
 const withFoodStock = (state, stock, tileId = levktry.settlementTileId) => {
-    let inventories = Object.fromEntries(
-        Object.entries(state.inventories).map(([id, cell]) => [
-            id,
-            { ...cell, food: {}, storageLossProgress: {} },
-        ]),
-    );
+    let inventories = state.inventories;
+    for (const [id, cell] of Object.entries(state.inventories))
+        inventories = setCellInventory(inventories, id, {
+            ...cell,
+            food: {},
+            storageLossProgress: {},
+        });
     inventories = setCellInventory(inventories, tileId, {
         ...cellInventory(inventories, tileId),
         food: Object.fromEntries(

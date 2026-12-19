@@ -1,4 +1,5 @@
 import type { CellInventories, CellInventory } from "./cell-inventory";
+import { physicalCellQuantities } from "./cell-inventory";
 import { inheritResourceIndex } from "./resource-index";
 import { sumResourceMovements } from "./journal-events";
 
@@ -43,7 +44,7 @@ function quantities(
     cell: CellInventory | undefined,
 ): Readonly<Record<string, number | undefined>> {
     return cell
-        ? { ...cell.food, ...cell.materials, ...cell.naturalResources }
+        ? { ...physicalCellQuantities(cell), ...cell.naturalResources }
         : {};
 }
 export function observeCellChange(

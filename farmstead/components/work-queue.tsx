@@ -21,6 +21,7 @@ interface WorkQueueProps {
     onCommand: (command: FarmsteadCommand) => void;
 }
 const workNames: Record<WorkKind, string> = {
+    inventory: "Инвентарь и тара",
     production: "Производство",
     hauling: "Доставка",
     construction: "Строительство",

@@ -1,4 +1,5 @@
 import { formatPersonDays } from "./format";
+import { ContainerInventory } from "./container-inventory";
 import { ConsumedResources } from "./consumed-resources";
 import { resourceAmountLabel } from "./resource-amount";
 import { cellCoordinates } from "../src/map-coordinates";
@@ -437,11 +438,18 @@ function CellInventory({ scenario, state, tile, onCommand }: InspectorProps) {
     return (
         <>
             <LocalTabs
-                values={["Наличие", "Резервы", "Перенос"]}
+                values={["Наличие", "Резервы", "Перенос", "Тара"]}
                 selected={tab}
                 onSelect={setTab}
             />
-            {tab === "Наличие" ? (
+            {tab === "Тара" ? (
+                <ContainerInventory
+                    tile={tile}
+                    state={state}
+                    scenario={scenario}
+                    onCommand={onCommand}
+                />
+            ) : tab === "Наличие" ? (
                 <>
                     <div className="kit-list">
                         {!stored.length && (

@@ -11,6 +11,8 @@ import type { StockReservation } from "./stock-reservations";
 import { remainingHaulQuantity, type HaulingState } from "./hauling";
 import { getGoodMassKg } from "./catalog";
 import { physicalEntity } from "./physical-entities";
+import { CLOTH_ID } from "./materials";
+import { sackDefinition } from "./packing-profiles";
 import { productionRecipe, productionOutput } from "./production";
 import {
     effectivePriority,
@@ -78,6 +80,29 @@ export function supplyDemands(input: DemandInput): SupplyDemand[] {
         return value;
     };
     const result: SupplyDemand[] = [];
+    for (const owner of input.work.jobs.filter(
+        (job) =>
+            job.kind === "inventory" &&
+            isActiveJob(job) &&
+            job.status !== "paused" &&
+            job.inventoryOperation?.request.action === "sew",
+    )) {
+        result.push({
+            id: `${owner.id}|${CLOTH_ID}`,
+            jobId: owner.id,
+            consumerJobId: owner.id,
+            tileId: owner.entityId,
+            localWork: {
+                canAdvance: (available) =>
+                    (available.get(CLOTH_ID) ?? 0) >= sackDefinition.tareMassKg,
+            },
+            flow: {
+                entity: physicalEntity(CLOTH_ID),
+                quantity: sackDefinition.tareMassKg,
+            },
+            priority: effectivePriority(owner),
+        });
+    }
     for (const project of input.construction.projects) {
         if (project.cancelled || project.completedAtWeek !== null) continue;
         const owner = job(`build:${project.id}`);

@@ -7,6 +7,7 @@ import { resourceAmountLabel } from "./resource-amount";
 import { formatPersonDays } from "./format";
 
 const workLabels: Record<WorkKind, string> = {
+    inventory: "Инвентарь и тара",
     production: "Производство",
     construction: "Строительство",
     field: "Полевые работы",

@@ -1,4 +1,5 @@
 import { InventoryObservation } from "./inventory-observation";
+import { advanceInventoryOperation } from "./inventory-operations";
 import type { ResourceTransaction } from "./journal-events";
 import type { ResourceMovement } from "./process-runtime";
 import {
@@ -441,6 +442,30 @@ function runSettlementWork(
         WorkJob["kind"],
         (allocation: WorkExecutionInput) => LabourBudget
     > = {
+        inventory: ({ task, budget, labourLimit }) => {
+            const result = advanceInventoryOperation(
+                inventories,
+                task.inventoryOperation!,
+                budget,
+                labourLimit,
+            );
+            inventories = result.inventories;
+            work = {
+                ...work,
+                jobs: work.jobs.map((job) =>
+                    job.id === task.id
+                        ? { ...job, inventoryOperation: result.operation }
+                        : job,
+                ),
+            };
+            return record(
+                task,
+                budget,
+                result.budget,
+                result.complete ? 1 : 0,
+                result.complete,
+            );
+        },
         production: executeProduction,
         hauling: executeHauling,
         construction: executeConstruction,

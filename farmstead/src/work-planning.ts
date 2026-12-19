@@ -23,6 +23,12 @@ import { TIMBER_ID } from "./materials";
 import { productionRecipe, productionOutput } from "./production";
 import { effectivePriority } from "./work-jobs";
 import {
+    inventoryOperationBlocker,
+    inventoryOperationReferenceExists,
+} from "./inventory-operations";
+import { CLOTH_ID } from "./materials";
+import { sackDefinition } from "./packing-profiles";
+import {
     planWorkSupply,
     type WorkSupplyResult,
 } from "./construction-deliveries";
@@ -302,6 +308,31 @@ export function planSettlementJobs(input: WorkPlanningInput): WorkSupplyResult {
         if (!isActiveJob(updated) || updated.status === "paused")
             return updated;
         let blockedReason: string | null = updated.blockedReason;
+        if (updated.kind === "inventory") {
+            if (
+                !inventoryOperationReferenceExists(
+                    input.inventories,
+                    updated.inventoryOperation!,
+                )
+            )
+                return {
+                    ...updated,
+                    status: "cancelled" as const,
+                    blockedReason:
+                        "Предмет или партия больше не находятся в указанном месте",
+                };
+            blockedReason = inventoryOperationBlocker(
+                input.inventories,
+                updated.inventoryOperation!,
+            );
+            if (
+                updated.inventoryOperation?.request.action === "sew" &&
+                (supply.inputLimits.get(updated.id)?.get(CLOTH_ID) ?? 0) <
+                    sackDefinition.tareMassKg
+            )
+                blockedReason =
+                    "Ткань уже обещана другой работе или отсутствует";
+        }
         if (updated.kind === "production") {
             const recipe = productionRecipe(updated.outputGoodId!);
             if (!recipe)
