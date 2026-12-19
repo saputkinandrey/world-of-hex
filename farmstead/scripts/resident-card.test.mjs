@@ -79,8 +79,8 @@ test("resident card combines daily nutrition and ration, with a three-pound dail
     );
     assert.ok(html.includes("Режим зернового рациона"));
     assert.ok(text.includes("Суточное питание"));
-    assert.match(text, /Масса пищи · предел, фунты1,4 \/ 3/);
-    assert.match(text, /Ячмень1 хойник\/день/);
+    assert.match(text, /Масса пищи · предел, кг0,6 \/ 1,4/);
+    assert.match(text, /Ячмень0,625 кг\/день/);
 });
 test("daily grain preview uses the actual first-day plan rather than a weekly average", () => {
     const { forecast, text } = renderCard(residentScenario(6));
@@ -99,6 +99,6 @@ test("daily grain preview uses the actual first-day plan rather than a weekly av
             0,
     );
     assert.ok(person.lines.find((line) => line.goodId === grain).requested > 0);
-    assert.match(text, /Ячмень0,25 хойника\/день/);
-    assert.match(text, /Масса пищи · предел, фунты1,5 \/ 3/);
+    assert.match(text, /Ячмень0,15625 кг\/день/);
+    assert.match(text, /Масса пищи · предел, кг0,7 \/ 1,4/);
 });

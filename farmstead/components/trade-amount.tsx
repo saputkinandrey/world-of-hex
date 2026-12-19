@@ -4,55 +4,29 @@ import {
     displayTradeUnit,
     tradeQuantity,
     tradeUnitName,
-    tradeUnit,
-    tradeFamily,
 } from "../src/trade-units";
 import { resourceMassKg } from "../src/cell-inventory";
-import { formatMass } from "./format";
 
 const quantityFormat = new Intl.NumberFormat("ru-RU", {
-    maximumFractionDigits: 3,
+    maximumFractionDigits: 6,
 });
 export function tradeQuantityLabel(unit: TradeUnit, quantity: number): string {
-    const displayed = Number(quantity.toFixed(3));
+    const displayed = Number(quantity.toFixed(6));
     return `${quantityFormat.format(displayed)} ${tradeUnitName(unit, displayed)}`;
 }
 function primaryLabel(goodId: string, massKg: number): string {
-    const family = tradeFamily(goodId);
-    const major = tradeUnit(
-        family === "dry"
-            ? "medimnos"
-            : family === "liquid"
-              ? "metretes"
-              : "talent",
-    );
-    const minor = tradeUnit(
-        family === "dry" ? "choinix" : family === "liquid" ? "chous" : "mina",
-    );
-    if (massKg >= major.kilograms) {
-        let large = Math.floor(massKg / major.kilograms + 1e-8);
-        let small = Number(
-            ((massKg - large * major.kilograms) / minor.kilograms).toFixed(3),
-        );
-        if (small >= major.kilograms / minor.kilograms) {
-            large++;
-            small = 0;
-        }
-        return `${large} ${tradeUnitName(major, large)}${small > 0 ? ` ${quantityFormat.format(small)} ${tradeUnitName(minor, small)}` : ""}`;
-    }
     const unit = displayTradeUnit(goodId, massKg);
-    const quantity = Number(tradeQuantity(massKg, unit).toFixed(3));
-    return `${quantityFormat.format(quantity)} ${tradeUnitName(unit, quantity)}`;
+    return tradeQuantityLabel(unit, tradeQuantity(massKg, unit));
 }
 export function tradeMassLabel(goodId: string, massKg: number): string {
-    return `${primaryLabel(goodId, massKg)} (${formatMass(massKg)} кг)`;
+    return primaryLabel(goodId, massKg);
 }
 export function tradeStockLabel(goodId: string, quantity: number): string {
     return tradeMassLabel(goodId, quantity * resourceMassKg(goodId));
 }
 export function baseTradeLabel(goodId: string, massKg: number): string {
     const unit = baseTradeUnit(goodId);
-    const quantity = Number(tradeQuantity(massKg, unit).toFixed(3));
+    const quantity = Number(tradeQuantity(massKg, unit).toFixed(6));
     return `${quantityFormat.format(quantity)} ${tradeUnitName(unit, quantity)}`;
 }
 interface TradeAmountProps {
@@ -63,7 +37,6 @@ export function TradeAmount({ goodId, massKg }: TradeAmountProps) {
     return (
         <span className="trade-amount">
             <span>{primaryLabel(goodId, massKg)}</span>
-            <small>{formatMass(massKg)} кг</small>
         </span>
     );
 }

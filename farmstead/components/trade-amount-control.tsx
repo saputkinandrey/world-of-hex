@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { constructionGood } from "../src/materials";
+import { resourceQuantityStep, physicalEntity } from "../src/physical-entities";
 import {
     baseTradeUnit,
     tradeFamily,
@@ -9,7 +9,6 @@ import {
     tradeUnits,
 } from "../src/trade-units";
 import { AmountSlider } from "./ui-kit";
-import { formatMass } from "./format";
 import { tradeQuantityLabel } from "./trade-amount";
 
 interface TradeAmountControlProps {
@@ -34,8 +33,8 @@ export function TradeAmountControl({
     const unit = tradeUnit(selected);
     const units = tradeUnits.filter(
         (entry) =>
-            entry.family === tradeFamily(goodId) &&
-            !(constructionGood(goodId) && entry.id === "drachma"),
+            entry.family ===
+            (tradeFamily(goodId) === "liquid" ? "liquid" : "mass"),
     );
     return (
         <AmountSlider
@@ -55,11 +54,13 @@ export function TradeAmountControl({
             }
             value={tradeQuantity(valueKg, unit)}
             max={tradeQuantity(maxKg, unit)}
-            step={1}
-            unit={unit.symbol}
-            describeValue={(quantity) =>
-                `${tradeQuantityLabel(unit, quantity)} · ${formatMass(tradeMass(quantity, unit))} кг`
+            step={
+                ((resourceQuantityStep(goodId) ?? 1) *
+                    (physicalEntity(goodId).unitMassKg ?? 1)) /
+                unit.kilograms
             }
+            unit={unit.symbol}
+            describeValue={(quantity) => tradeQuantityLabel(unit, quantity)}
             onChange={(quantity) => onChangeKg(tradeMass(quantity, unit))}
             onExpand={onExpand}
             allowAll={allowAll}

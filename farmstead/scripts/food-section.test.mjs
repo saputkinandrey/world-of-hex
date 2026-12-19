@@ -262,8 +262,8 @@ test("a water surplus for one resident cannot fill another resident's coverage m
     close(water.required, 270);
     close(water.covered, 135);
     const html = render(stocksUI.Nutrition, { report });
-    assert.match(html, /aria-label="Вода, хой"[^>]*><i style="width:50%"/);
-    assert.ok(text(html).includes("Дефицит: 4,5"));
+    assert.match(html, /aria-label="Вода, л"[^>]*><i style="width:50%"/);
+    assert.ok(text(html).includes("Дефицит: 13,5"));
 });
 
 // Fixture totals are derived from their evidence, independently of the
@@ -345,7 +345,8 @@ test("mass assessment sums personal daily excess instead of comparing colony tot
     );
     close(metric.exceeded, 5);
     const html = render(stocksUI.Nutrition, { report });
-    assert.ok(text(html).includes("Превышение: 5"));
+    // The unchanged physical excess is 5 lb = 2.26796185 kg, displayed to 0.1 kg.
+    assert.ok(text(html).includes("Превышение: 2,3"));
     assert.ok(!text(html).includes("В пределах лимита"));
 });
 
@@ -395,9 +396,7 @@ test("food overview distinguishes colony stock from food available in the feedin
     close(line.outsideFoodLocation + line.availableForFood, line.stored);
     assert.ok(line.missingFood > 0);
     const html = render(stocksUI.FoodView, p);
-    assert.ok(
-        text(html).includes("Для питания сейчас (лагерь): 0 хойников (0 кг)"),
-    );
+    assert.ok(text(html).includes("Для питания сейчас (лагерь): 0 кг"));
     assert.ok(text(html).includes("в остальных клетках:"));
 });
 
@@ -412,10 +411,7 @@ test("both food tabs identify the forecast week and duration; expenditure detail
             ),
         );
     const html = render(stocksUI.FoodView, p);
-    assert.ok(text(html).includes("2 медимна 29 хойников"));
+    assert.ok(text(html).includes("78,125 кг"));
     assert.ok(!text(html).includes("Расходы, кг:"));
-    assert.match(
-        html,
-        /aria-label="Ячмень: запас сейчас 71 медимн 32 хойника \(2/,
-    );
+    assert.match(html, /aria-label="Ячмень: запас сейчас 2,15 т/);
 });

@@ -1,4 +1,8 @@
-import { GRAIN_QUANTUM_CHOINIKES } from "../src/trade-standards";
+import {
+    GRAIN_QUANTUM_KG,
+    TALENT_KG,
+    MEDIMNOS_LITRES,
+} from "../src/trade-standards";
 import { MeasuredList } from "./measured-list";
 import { useState } from "react";
 import {
@@ -80,6 +84,11 @@ function RationRow({
 }: RationRowProps) {
     const [draft, setDraft] = useState<string | null>(null);
     const unit = baseTradeUnit(allocation.goodId);
+    const grainStep = GRAIN_QUANTUM_KG / unit.kilograms;
+    const grainLimit =
+        (MAX_DAILY_GRAIN_CHOINIKES * TALENT_KG) /
+        MEDIMNOS_LITRES /
+        unit.kilograms;
     const massPerStoredUnit = resourceMassKg(allocation.goodId);
     const displayed =
         draft ??
@@ -115,7 +124,7 @@ function RationRow({
                             allocation.goodId,
                             daily * massPerStoredUnit,
                         )}
-                        /день · {formatMass(daily * massPerStoredUnit)} кг
+                        /день
                     </b>
                 ) : (
                     <>
@@ -125,14 +134,14 @@ function RationRow({
                             min="0"
                             step={
                                 allocation.goodId === scenario.crop.goodId
-                                    ? GRAIN_QUANTUM_CHOINIKES
+                                    ? grainStep
                                     : allocation.goodId === "resource-water"
                                       ? 1
                                       : 0.5
                             }
                             max={
                                 allocation.goodId === scenario.crop.goodId
-                                    ? MAX_DAILY_GRAIN_CHOINIKES
+                                    ? grainLimit
                                     : undefined
                             }
                             value={displayed}
@@ -144,14 +153,12 @@ function RationRow({
                                 !Number.isFinite(quantity) ||
                                 quantity < 0 ||
                                 (allocation.goodId === scenario.crop.goodId &&
-                                    (Number(displayed) >
-                                        MAX_DAILY_GRAIN_CHOINIKES ||
+                                    (Number(displayed) > grainLimit ||
                                         Math.abs(
-                                            Number(displayed) /
-                                                GRAIN_QUANTUM_CHOINIKES -
+                                            Number(displayed) / grainStep -
                                                 Math.round(
                                                     Number(displayed) /
-                                                        GRAIN_QUANTUM_CHOINIKES,
+                                                        grainStep,
                                                 ),
                                         ) > WORK_TOLERANCE)) ||
                                 quantity === allocation.dailyQuantity

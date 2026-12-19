@@ -215,7 +215,7 @@ test("seed and harvest amounts use the same trade formatter as stocks without ch
         html = render(fieldsUI.FarmingView, p),
         seed = p.forecast.seedConsumedKg;
     assert.ok(Math.abs(seed - 131.25) < 1e-8);
-    assert.ok(text(html).includes("4 медимна 18 хойников"));
+    assert.ok(text(html).includes("131,25 кг"));
     assert.ok(text(html).includes("семена на следующий ход"));
     const after = applyCommand(f.state, f.baseScenario, {
         type: "advance-week",

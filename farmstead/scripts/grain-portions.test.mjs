@@ -80,7 +80,7 @@ test("grain stock and personal menus accept quarters and reject arbitrary fracti
                 ...command,
                 dailyQuantity: 5 * step,
             }),
-        /1 хойник/,
+        /0,625 кг/,
     );
 });
 

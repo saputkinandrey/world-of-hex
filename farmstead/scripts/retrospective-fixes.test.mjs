@@ -68,15 +68,13 @@ test("help observes only values named by the selected Markdown article", () => {
         /Unknown help value/,
     );
 });
-test("accepted trade measures convert through kilograms without changing physical stock", () => {
+test("metric display units convert through kilograms without changing physical stock", () => {
     const measures = require(base + "trade-units.js");
+    // Metric definitions; liquid conversion preserves the existing prototype density.
     for (const [id, kilograms] of [
-        ["mina", 0.5],
-        ["talent", 30],
-        ["choinix", 0.625],
-        ["chous", 2.5],
-        ["medimnos", 30],
-        ["metretes", 30],
+        ["kg", 1],
+        ["tonne", 1000],
+        ["litre", 30 / 36],
     ]) {
         const unit = measures.tradeUnit(id);
         close(measures.tradeMass(1, unit), kilograms);
@@ -85,20 +83,17 @@ test("accepted trade measures convert through kilograms without changing physica
             123.456,
         );
     }
-    close(
-        measures.tradeUnit("dry-kotyle").litres,
-        measures.tradeUnit("liquid-kotyle").litres,
+    assert.deepEqual(
+        measures.tradeUnits.map((unit) => unit.id),
+        ["kg", "tonne", "litre"],
     );
-    assert.notEqual(
-        measures.tradeUnit("dry-kotyle").kilograms,
-        measures.tradeUnit("liquid-kotyle").kilograms,
-    );
-    assert.equal(measures.baseTradeUnit("research-barley").id, "choinix");
-    assert.equal(measures.baseTradeUnit("resource-water").id, "chous");
-    assert.equal(measures.baseTradeUnit(TIMBER_ID).id, "talent");
-    assert.equal(measures.displayTradeUnit(TIMBER_ID, 27).id, "mina");
+    assert.equal(measures.baseTradeUnit("research-barley").id, "kg");
+    assert.equal(measures.baseTradeUnit("resource-water").id, "litre");
+    assert.equal(measures.displayTradeUnit(TIMBER_ID, 999).id, "kg");
+    assert.equal(measures.displayTradeUnit(TIMBER_ID, 1000).id, "tonne");
 });
-test("material work consumes whole minas and leaves insufficient labour untouched", () => {
+
+test("material work consumes whole 0.5 kg portions and leaves insufficient labour untouched", () => {
     const { physicalEntity } = require(base + "physical-entities.js");
     const { advanceCellProcess } = require(base + "process-runtime.js");
     const { PLANK_ID } = require(base + "materials.js");
@@ -743,7 +738,7 @@ test("grain is capped at one choinix and food mass is a ceiling rather than a ne
                 goodId: s.crop.goodId,
                 dailyQuantity: limit * 2,
             }),
-        /1 хойник/,
+        /0,625 кг/,
     );
     const report = previewWeek(state, s);
     close(report.deficit.weightLbs, 0);

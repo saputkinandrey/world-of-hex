@@ -1,5 +1,8 @@
-import { type RationTarget } from "@wohex/domain-data/economy";
-import { tradeUnit } from "../src/trade-units";
+import {
+    KILOGRAMS_PER_POUND,
+    type RationTarget,
+} from "@wohex/domain-data/economy";
+import { liquidLitres } from "../src/trade-units";
 import { resourceMassKg } from "../src/cell-inventory";
 import { useMemo } from "react";
 import {
@@ -12,8 +15,8 @@ import { Meter, Paper } from "./ui-kit";
 export const nutritionLabels: Record<keyof RationTarget, string> = {
     protein: "Белок",
     energy: "Энергия",
-    water: "Вода, хой",
-    weightLbs: "Масса пищи · предел, фунты",
+    water: "Вода, л",
+    weightLbs: "Масса пищи · предел, кг",
     taste: "Разнообразие, видов/день",
 };
 export function nutritionDisplayValue(
@@ -21,10 +24,8 @@ export function nutritionDisplayValue(
     value: number,
 ): number {
     if (key === "water")
-        return (
-            (value * resourceMassKg("resource-water")) /
-            tradeUnit("chous").kilograms
-        );
+        return liquidLitres(value * resourceMassKg("resource-water"));
+    if (key === "weightLbs") return value * KILOGRAMS_PER_POUND;
     return value;
 }
 interface NutritionProps {

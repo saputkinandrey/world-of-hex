@@ -120,7 +120,7 @@ test("journal expenses explain grain withdrawal through meals, storage and actua
     );
     assert.match(
         render(expensesUI, state, report),
-        /Полевые работы:.*4 медимна 18 хойников/,
+        /Полевые работы:.*131,25 кг/,
     );
 });
 test("journal records construction inputs of every material through process flows", () => {
@@ -168,7 +168,7 @@ test("water extraction records its output and quarter-day of work without delive
     const html = render(eventsUI, state, report);
     assert.match(html, /0,25 трудодня/);
     assert.match(html, /Вода/);
-    assert.match(html, /3 метрета 4 хоя/);
+    assert.match(html, /120 л/);
 });
 test("flow observation leaves production results and input inventory unchanged", () => {
     const { state, bank } = water();
@@ -214,7 +214,7 @@ test("completed construction shows map coordinates and sowing uses exact trade p
     assert.ok(html.includes(`Клетка ${tile.x + 1}:${tile.y + 1}`));
     assert.ok(!html.includes(`Клетка ${tile.id}`));
     assert.match(html, /Поле · 1 акр №1/);
-    assert.match(render(eventsUI, state, report), /4 медимна 18 хойников/);
+    assert.match(render(eventsUI, state, report), /131,25 кг/);
 });
 test("expenses include spoilage of food not present in the ration", () => {
     const goodId = "food-peas";

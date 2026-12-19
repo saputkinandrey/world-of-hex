@@ -17,6 +17,7 @@ for (const args of [
         "scripts/resource-index.test.mjs",
         "scripts/projects.test.mjs",
         "scripts/dugout.test.mjs",
+        "scripts/metric-amounts.test.mjs",
         "scripts/resource-processes.test.mjs",
         "scripts/site-construction.test.mjs",
         "scripts/retrospective-fixes.test.mjs",

@@ -87,7 +87,7 @@ export function setResidentRation(
             dailyGrainLimitUnits(change.grainId) + WORK_TOLERANCE
     )
         throw new Error(
-            "Суточная выдача зерна не может превышать 1 хойник на жителя.",
+            "Суточная выдача зерна не может превышать 0,625 кг на жителя.",
         );
     if (isGrain) assertResourceQuantity(change.goodId, change.dailyQuantity);
     const mode = isGrain ? "manual" : current.grainMode;

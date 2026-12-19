@@ -604,7 +604,7 @@ try {
                 );
                 assert.ok(
                     await evaluate(
-                        "[...document.querySelectorAll('dialog .kit-list p')].some(e=>e.textContent.includes('1 талант (30 кг)'))",
+                        "[...document.querySelectorAll('dialog .kit-list p')].some(e=>e.textContent.includes('30 кг'))",
                     ),
                 );
                 await click(

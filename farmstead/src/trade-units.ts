@@ -24,7 +24,7 @@ export interface TradeUnit {
 }
 // Accepted article v1.0.0; user amendment: a medimnos and a metretes both weigh
 // one talent in this prototype. This deliberately replaces per-good densities.
-export const tradeUnits: readonly TradeUnit[] = [
+const sourceTradeUnits: readonly TradeUnit[] = [
     {
         id: "drachma",
         name: "Драхма",
@@ -114,8 +114,38 @@ export const tradeUnits: readonly TradeUnit[] = [
         litres: METRETES_LITRES,
     },
 ];
+// Metric units exposed by resource displays and controls. Source units above
+// remain available only to existing physical calibration formulas.
+export const tradeUnits: readonly TradeUnit[] = [
+    {
+        id: "kg",
+        name: "Килограмм",
+        symbol: "кг",
+        family: "mass",
+        kilograms: 1,
+        litres: null,
+    },
+    {
+        id: "tonne",
+        name: "Тонна",
+        symbol: "т",
+        family: "mass",
+        kilograms: 1000,
+        litres: null,
+    },
+    {
+        id: "litre",
+        name: "Литр",
+        symbol: "л",
+        family: "liquid",
+        kilograms: TALENT_KG / METRETES_LITRES,
+        litres: 1,
+    },
+];
 export function tradeUnit(id: string): TradeUnit {
-    const unit = tradeUnits.find((entry) => entry.id === id);
+    const unit = [...tradeUnits, ...sourceTradeUnits].find(
+        (entry) => entry.id === id,
+    );
     if (!unit) throw new Error("Unknown trade unit: " + id);
     return unit;
 }
@@ -151,11 +181,7 @@ export function tradeFamily(goodId: string): TradeFamily {
     return "mass";
 }
 export function baseTradeUnit(goodId: string): TradeUnit {
-    if (constructionGood(goodId)) return tradeUnit("talent");
-    const family = tradeFamily(goodId);
-    return tradeUnit(
-        family === "dry" ? "choinix" : family === "liquid" ? "chous" : "mina",
-    );
+    return tradeUnit(tradeFamily(goodId) === "liquid" ? "litre" : "kg");
 }
 export function tradeQuantity(massKg: number, unit: TradeUnit): number {
     return massKg / unit.kilograms;
@@ -167,16 +193,9 @@ export function liquidLitres(massKg: number): number {
     return (massKg / TALENT_KG) * METRETES_LITRES;
 }
 export function displayTradeUnit(goodId: string, massKg: number): TradeUnit {
-    if (massKg === 0) return baseTradeUnit(goodId);
-    if (constructionGood(goodId))
-        return tradeUnit(massKg >= TALENT_KG ? "talent" : "mina");
-    const units = tradeUnits.filter(
-        (entry) => entry.family === tradeFamily(goodId),
-    );
-    return (
-        [...units].reverse().find((entry) => massKg >= entry.kilograms) ??
-        units[0]
-    );
+    return tradeFamily(goodId) === "liquid"
+        ? tradeUnit("litre")
+        : tradeUnit(Math.abs(massKg) >= 1000 ? "tonne" : "kg");
 }
 const unitForms: Readonly<Record<string, readonly [string, string, string]>> = {
     drachma: ["драхма", "драхмы", "драхм"],
@@ -192,6 +211,7 @@ const unitForms: Readonly<Record<string, readonly [string, string, string]>> = {
     metretes: ["метрет", "метрета", "метретов"],
 };
 export function tradeUnitName(unit: TradeUnit, quantity: number): string {
+    if (["kg", "tonne", "litre"].includes(unit.id)) return unit.symbol;
     const forms = unitForms[unit.id];
     const count = Math.abs(quantity);
     if (!Number.isInteger(count)) return forms[1];
