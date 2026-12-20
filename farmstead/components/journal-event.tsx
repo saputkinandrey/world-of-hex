@@ -7,6 +7,7 @@ import { resourceAmountLabel } from "./resource-amount";
 import { formatPersonDays } from "./format";
 
 const workLabels: Record<WorkKind, string> = {
+    inventory: "Инвентарь и тара",
     production: "Производство",
     construction: "Строительство",
     field: "Полевые работы",
@@ -53,6 +54,13 @@ export function JournalEventContent({ event, scenario }: JournalEventProps) {
                 Клетка {coordinates(event.tileId)}
                 {" · "}
                 {formatPersonDays(event.personDays)} трудодня
+                {!!event.travelPersonDays && (
+                    <>
+                        {" "}
+                        · дорога {formatPersonDays(event.travelPersonDays)}{" "}
+                        трудодня
+                    </>
+                )}
                 {event.completed && " · завершено"}
             </p>
             <ResourceMovementSummary movements={event.movements} />

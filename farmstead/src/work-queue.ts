@@ -11,6 +11,7 @@ import {
 export interface WorkAllocation {
     task: WorkJob;
     personDays: number;
+    travelPersonDays?: number;
 }
 export interface WorkExecutionInput {
     task: WorkJob;
@@ -18,14 +19,19 @@ export interface WorkExecutionInput {
     labourLimit: number;
 }
 type TaskProvider = (order: readonly string[]) => WorkJob[];
-type TaskExecutor = (input: WorkExecutionInput) => LabourBudget;
+export interface WorkBudget extends LabourBudget {
+    travelPersonDays?: number;
+}
+type TaskExecutor = (input: WorkExecutionInput) => WorkBudget;
 interface WorkQueueInput {
+    overhead?: (task: WorkJob) => number;
     order: readonly string[];
     budget: LabourBudget;
     tasks: TaskProvider;
     execute: TaskExecutor;
 }
 export interface WorkQueueResult {
+    travelPersonDays: number;
     order: string[];
     budget: LabourBudget;
     allocations: WorkAllocation[];
@@ -36,6 +42,7 @@ export interface WorkQueueResult {
 export function runWorkQueue(input: WorkQueueInput): WorkQueueResult {
     let order = [...input.order];
     let budget = input.budget;
+    let travelPersonDays = 0;
     const allocations = new Map<string, WorkAllocation>();
     const refresh = (): WorkJob[] => {
         const tasks = input.tasks(order);
@@ -73,7 +80,7 @@ export function runWorkQueue(input: WorkQueueInput): WorkQueueResult {
             Math.max(
                 WORK_QUANTUM_PERSON_DAYS,
                 task.minimumProgressPersonDays ?? 0,
-            ),
+            ) + (input.overhead?.(task) ?? 0),
             budget.availablePersonDays - budget.usedPersonDays,
         );
         const next = input.execute({ task, budget, labourLimit: limit });
@@ -87,12 +94,31 @@ export function runWorkQueue(input: WorkQueueInput): WorkQueueResult {
             throw new Error(
                 "Task exceeded the shared labour allocation: " + task.id,
             );
-        budget = next;
+        const travel = next.travelPersonDays ?? 0;
+        if (
+            !Number.isFinite(travel) ||
+            travel < 0 ||
+            travel > used + WORK_TOLERANCE
+        )
+            throw new Error("Invalid travel allocation: " + task.id);
+        travelPersonDays += travel;
+        budget = {
+            availablePersonDays: next.availablePersonDays,
+            usedPersonDays: next.usedPersonDays,
+        };
         if (used > 0) {
             order = [...order.filter((id) => id !== task.id), task.id];
             allocations.set(task.id, {
                 task,
-                personDays: (allocations.get(task.id)?.personDays ?? 0) + used,
+                personDays:
+                    (allocations.get(task.id)?.personDays ?? 0) + used - travel,
+                ...(travel > 0 || allocations.get(task.id)?.travelPersonDays
+                    ? {
+                          travelPersonDays:
+                              (allocations.get(task.id)?.travelPersonDays ??
+                                  0) + travel,
+                      }
+                    : {}),
             });
             stalled.clear();
         } else stalled.add(task.id);
@@ -105,6 +131,7 @@ export function runWorkQueue(input: WorkQueueInput): WorkQueueResult {
         order,
         budget,
         allocations: [...allocations.values()],
+        travelPersonDays,
         pending: order.map((id) => byId.get(id)!),
     };
 }

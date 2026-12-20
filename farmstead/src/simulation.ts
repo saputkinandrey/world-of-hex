@@ -1,5 +1,27 @@
+import {
+    initialMobility,
+    mobileActor,
+    farmsteadRoute,
+    startJourney,
+    pauseJourney,
+    type MobilityState,
+    type Journey,
+} from "./mobility";
+import { consumeMobileWeek } from "./mobile-consumption";
 import { InventoryObservation } from "./inventory-observation";
+import {
+    orderInventoryOperation,
+    cancelInventoryOperation,
+    type InventoryOperationRequest,
+} from "./inventory-operations";
+import {
+    addStockContainer,
+    reserveLot,
+    removeStockContainer,
+} from "./container-inventory";
+import { sackDefinition } from "./packing-profiles";
 import { spoilPendingFood } from "./pending-food-storage";
+import { spoilContainedFood } from "./contained-food-storage";
 import type { ResourceTransaction } from "./journal-events";
 import type { JournalEvent, JournalMessage } from "./journal-events";
 import { assertResourceQuantity } from "./resource-portions";
@@ -27,7 +49,6 @@ import {
     createFieldCampaign,
     summarizeFieldCampaign,
     storedFoodMassKg,
-    applyFoodStorageLoss,
     DAYS_PER_WEEK,
     SQUARE_METERS_PER_HECTARE,
     type FieldCampaign,
@@ -45,7 +66,7 @@ import {
 } from "./construction";
 import { getFood } from "./catalog";
 import { currentYear, fieldStartBlocker, canSowPlot } from "./agriculture";
-import { consumeWeek, type WeeklyConsumption } from "./weekly-consumption";
+import { type WeeklyConsumption } from "./weekly-consumption";
 import { phaseNames } from "./field-phase-labels";
 import { TIMBER_ID } from "./materials";
 import { sameDependencies } from "./observable";
@@ -56,8 +77,6 @@ import type { WorkJob, WorkKind } from "./work-jobs";
 import { validateLoggingSite, type LoggingState } from "./logging";
 import type { MaterialStock } from "./materials";
 import {
-    cellInventory,
-    setCellInventory,
     totalFood,
     totalMaterials,
     type CellInventories,
@@ -86,6 +105,7 @@ import {
 export { getFood } from "./catalog";
 
 export interface WeekReport extends WeeklyConsumption {
+    usedTravelPersonDays: number;
     transactions: ResourceTransaction[];
     reservations: readonly StockReservation[];
     week: number;
@@ -112,6 +132,7 @@ export interface WeekReport extends WeeklyConsumption {
 }
 
 export interface FarmsteadData {
+    mobility: MobilityState;
     territory: TerritoryState;
     elapsedDays: number;
     diets: readonly ResidentDiet[];
@@ -158,6 +179,23 @@ export function projectFarmsteadState(data: FarmsteadData): FarmsteadState {
 }
 
 export type FarmsteadCommand =
+    | { type: "order-inventory"; request: InventoryOperationRequest }
+    | { type: "cancel-inventory"; jobId: string }
+    | {
+          type: "reserve-lot";
+          tileId: string;
+          lotId: string;
+          owner: string;
+          quantity: number;
+      }
+    | { type: "remove-container"; tileId: string; containerId: string }
+    | {
+          type: "move-actor";
+          actorId: string;
+          destination: string;
+          mode: Journey["mode"];
+      }
+    | { type: "pause-journey"; actorId: string; paused: boolean }
     | { type: "remove-field"; fieldId: string }
     | { type: "dispose-earth"; tileId: string }
     | { type: "advance-week" }
@@ -185,6 +223,7 @@ export type FarmsteadCommand =
     | { type: "reset" };
 
 interface WeekTransition {
+    mobility: MobilityState;
     territory: TerritoryState;
     logging: LoggingState;
     reservations: StockReservation[];
@@ -211,6 +250,7 @@ export function createFarmstead(scenario: FarmsteadScenario): FarmsteadState {
     if (storedFoodMassKg(scenario.initialStock, store) > store.capacityKg)
         throw new Error("Initial food exceeds granary capacity.");
     const initial = projectFarmsteadState({
+        mobility: initialMobility(scenario),
         territory: createTerritory(scenario),
         elapsedDays: scenario.initialElapsedDays ?? 0,
         diets: initialResidentDiets(scenario),
@@ -242,6 +282,9 @@ export function createFarmstead(scenario: FarmsteadScenario): FarmsteadState {
                     {
                         food: {},
                         materials: {},
+                        lots: [],
+                        containers: [],
+                        nextLotId: 1,
                         naturalResources: initialNaturalResources(
                             tile,
                             scenario.tileSideMeters,
@@ -263,7 +306,16 @@ export function createFarmstead(scenario: FarmsteadScenario): FarmsteadState {
         hauling: { orders: [] },
         logging: { tileId: null, active: false },
     });
-    let inventories = initial.inventories;
+    let inventories = addStockContainer(
+        initial.inventories,
+        scenario.settlementTileId,
+        {
+            id: "initial-bulk-sack",
+            definition: sackDefinition,
+            parentId: null,
+            condition: "usable",
+        },
+    );
     for (const field of scenario.fields) {
         const area = field.areaHectares * SQUARE_METERS_PER_HECTARE;
         inventories = transformCell({
@@ -336,91 +388,61 @@ function simulateObservedWeek(
         label: "Environment",
         movements: observation.since(environmentStart),
     });
-    const camp = cellInventory(flowingInventories, scenario.settlementTileId);
-    const food = consumeWeek({
-        stock: camp.food,
-        storageLossProgress: camp.storageLossProgress,
-        diets: state.diets,
+    const nutrition = consumeMobileWeek({
+        elapsedDays: state.elapsedDays,
         scenario,
+        mobility: state.mobility,
+        inventories: flowingInventories,
+        diets: state.diets,
         sites: state.sites,
-        store: cellFoodStore(
-            scenario,
-            state.sites,
-            scenario.settlementTileId,
-            camp.food,
-        ),
     });
-    let inventories = setCellInventory(
-        flowingInventories,
-        scenario.settlementTileId,
-        {
-            ...camp,
-            food: food.stock,
-            storageLossProgress: food.storageLossProgress,
-        },
-    );
+    const food = nutrition.food;
     const storageStart = observation.mark();
-    const losses = new Map(
-        food.storageLosses.map((loss) => [loss.goodId, { ...loss }]),
-    );
-    for (const [tileId, inventory] of Object.entries(inventories)) {
-        if (
-            tileId === scenario.settlementTileId ||
-            Object.keys(inventory.food).length === 0
-        )
-            continue;
-        const result = applyFoodStorageLoss(
-            inventory.food,
-            cellFoodStore(scenario, state.sites, tileId, inventory.food),
-            DAYS_PER_WEEK,
-            inventory.storageLossProgress,
-        );
-        inventories = setCellInventory(inventories, tileId, {
-            ...inventory,
-            food: result.stock,
-            storageLossProgress: result.progress,
-        });
-        for (const loss of result.losses) {
-            const previous = losses.get(loss.goodId);
-            losses.set(loss.goodId, {
-                ...loss,
-                quantity: (previous?.quantity ?? 0) + loss.quantity,
-                massKg: (previous?.massKg ?? 0) + loss.massKg,
-            });
-        }
-    }
-    inventories = spoilPendingFood(
-        inventories,
+    const containedStorage = spoilContainedFood(
+        nutrition.inventories,
         scenario,
         state.sites,
         DAYS_PER_WEEK,
     );
+    const inventories = spoilPendingFood(
+        containedStorage.inventories,
+        scenario,
+        state.sites,
+        DAYS_PER_WEEK,
+    );
+    const losses = new Map(
+        food.storageLosses.map((loss) => [loss.goodId, loss]),
+    );
+    for (const loss of containedStorage.losses) {
+        const previous = losses.get(loss.goodId);
+        losses.set(loss.goodId, {
+            ...loss,
+            quantity: (previous?.quantity ?? 0) + loss.quantity,
+            massKg: (previous?.massKg ?? 0) + loss.massKg,
+        });
+    }
     transactions.push({
         purpose: "food",
         label: "Food",
-        movements: food.lines
-            .filter((line) => line.consumed > 0)
-            .map((line) => ({
-                tileId: scenario.settlementTileId,
-                resourceId: line.goodId,
-                direction: "input" as const,
-                quantity: line.consumed,
-            })),
+        movements: nutrition.movements,
     });
     transactions.push({
         purpose: "storage",
         label: "Storage",
         movements: [
-            ...food.storageLosses.map((loss) => ({
-                tileId: scenario.settlementTileId,
-                resourceId: loss.goodId,
-                direction: "input" as const,
-                quantity: loss.quantity,
-            })),
+            ...nutrition.storageMovements,
             ...observation.since(storageStart),
         ],
     });
     const work = advanceSettlementWork({
+        mobility: nutrition.mobility,
+        occupiedDays: new Map(
+            nutrition.mobility.actors.map((actor) => [
+                actor.id,
+                actor.spentDays -
+                    mobileActor(state.mobility, actor.id).spentDays,
+            ]),
+        ),
         observation,
         scenario,
         territory: state.territory,
@@ -469,6 +491,7 @@ function simulateObservedWeek(
         construction: work.construction,
         hauling: work.hauling,
         work: work.work,
+        mobility: nutrition.mobility,
         report: {
             ...food,
             transactions,
@@ -493,6 +516,7 @@ function simulateObservedWeek(
             usedConstructionPersonDays: usedLabour("construction"),
             labourBudget: work.queue.budget,
             workAllocations: work.queue.allocations,
+            usedTravelPersonDays: work.queue.travelPersonDays,
             pendingWork: work.queue.pending,
             work: work.work,
             producedTimberKg: work.producedTimberKg,
@@ -597,6 +621,87 @@ function executeCommand(
     command: FarmsteadCommand,
 ): FarmsteadState {
     switch (command.type) {
+        case "order-inventory":
+            return {
+                ...state,
+                work: orderInventoryOperation(
+                    state.work,
+                    state.inventories,
+                    scenario,
+                    command.request,
+                ),
+            };
+        case "cancel-inventory":
+            return {
+                ...state,
+                work: cancelInventoryOperation(state.work, command.jobId),
+            };
+        case "reserve-lot":
+            return {
+                ...state,
+                inventories: reserveLot(
+                    state.inventories,
+                    command.tileId,
+                    command.lotId,
+                    command.owner,
+                    command.quantity,
+                ),
+            };
+        case "remove-container": {
+            const inventories = removeStockContainer(
+                state.inventories,
+                command.tileId,
+                command.containerId,
+            );
+            const ids = state.work.jobs
+                .filter(
+                    (job) =>
+                        job.inventoryOperation &&
+                        "containerId" in job.inventoryOperation.request &&
+                        (job.inventoryOperation.request.containerId ===
+                            command.containerId ||
+                            (job.inventoryOperation.request.action === "nest" &&
+                                job.inventoryOperation.request.parentId ===
+                                    command.containerId)),
+                )
+                .map((job) => job.id);
+            const work = ids.reduce(
+                (current, id) => cancelInventoryOperation(current, id),
+                state.work,
+            );
+            return { ...state, inventories, work };
+        }
+        case "move-actor": {
+            const actor = mobileActor(state.mobility, command.actorId);
+            if (
+                actor.position.kind !== "place" ||
+                actor.position.spaceId !== "farmstead"
+            )
+                throw new Error("Движение начинается с места на карте.");
+            const segments = farmsteadRoute(
+                scenario,
+                actor.position.placeId,
+                command.destination,
+            );
+            return {
+                ...state,
+                mobility: startJourney(state.mobility, actor.id, {
+                    id: `${actor.id}:${state.elapsedDays}`,
+                    segments,
+                    mode: command.mode,
+                    paused: false,
+                }),
+            };
+        }
+        case "pause-journey":
+            return {
+                ...state,
+                mobility: pauseJourney(
+                    state.mobility,
+                    command.actorId,
+                    command.paused,
+                ),
+            };
         case "dispose-earth":
             if (!scenario.tiles.some((tile) => tile.id === command.tileId))
                 throw new Error(
@@ -822,6 +927,7 @@ function executeCommand(
                 territory: next.territory,
                 logging: next.logging,
                 reservations: next.reservations,
+                mobility: next.mobility,
                 elapsedDays: next.report.toDay,
                 inventories: next.report.inventories,
                 fields: next.fields,

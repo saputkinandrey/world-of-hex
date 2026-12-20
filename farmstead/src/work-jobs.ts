@@ -1,6 +1,12 @@
 import { WORK_TOLERANCE } from "@wohex/domain-data/economy";
+import type { InventoryOperation } from "./inventory-operations";
 
-export type WorkKind = "field" | "production" | "hauling" | "construction";
+export type WorkKind =
+    | "field"
+    | "production"
+    | "hauling"
+    | "construction"
+    | "inventory";
 export const workPriorities = {
     low: 1,
     onDemand: 1.5,
@@ -23,6 +29,7 @@ export interface JobDependency {
     condition: "completed" | "output";
 }
 export interface WorkJob {
+    inventoryOperation?: InventoryOperation;
     minimumProgressPersonDays?: number;
     demandPriority?: WorkPriority;
     id: string;
@@ -40,6 +47,7 @@ export interface WorkJob {
     requestedOutput: number | null;
     producedOutput: number;
     usedPersonDays: number;
+    travelPersonDays?: number;
 }
 export interface WorkState {
     jobs: WorkJob[];
@@ -67,6 +75,9 @@ export function defineJob(
                 : workPriorities.normal),
         producedOutput: previous?.producedOutput ?? 0,
         usedPersonDays: previous?.usedPersonDays ?? 0,
+        ...(previous?.travelPersonDays
+            ? { travelPersonDays: previous.travelPersonDays }
+            : {}),
     };
 }
 export function dependencyBlocker(

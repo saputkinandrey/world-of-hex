@@ -141,6 +141,7 @@ export function createHaulOrder(
     };
 }
 interface HaulingWeekInput {
+    workRate?: number;
     hauling: HaulingState;
     inventories: CellInventories;
     scenario: FarmsteadScenario;
@@ -202,8 +203,18 @@ export function advanceHauling(input: HaulingWeekInput): HaulingWeekResult {
             scenario: input.scenario,
             sites: input.sites,
         });
+        const rate = input.workRate ?? 1;
+        if (!Number.isFinite(rate) || rate <= 0)
+            throw new Error("Invalid hauling work rate.");
+        const actualWork = {
+            ...order.work,
+            requiredPersonDays: order.work.requiredPersonDays / rate,
+            completedPersonDays: order.work.completedPersonDays / rate,
+            minimumProgressPersonDays:
+                (order.work.minimumProgressPersonDays ?? 0) / rate,
+        };
         const result = performWork({
-            process: order.work,
+            process: actualWork,
             budget,
             labourLimit: limit,
             availableInput: quantity,
@@ -221,7 +232,15 @@ export function advanceHauling(input: HaulingWeekInput): HaulingWeekResult {
             );
             movedKg += result.producedOutput * resourceMassKg(order.goodId);
         }
-        return { ...order, work: result.process };
+        return {
+            ...order,
+            work: {
+                ...result.process,
+                requiredPersonDays: order.work.requiredPersonDays,
+                completedPersonDays: result.process.completedPersonDays * rate,
+                minimumProgressPersonDays: order.work.minimumProgressPersonDays,
+            },
+        };
     });
     return {
         hauling: { ...input.hauling, orders },

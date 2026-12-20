@@ -51,6 +51,7 @@ export interface Household {
 }
 
 export interface Resident {
+    attributes: import("@wohex/domain-data/rps/characters").AttributeSet;
     id: string;
     householdId: string;
     name: string;

@@ -41,8 +41,12 @@ const close = (actual, expected) =>
 function assertIndex(inventories) {
     const expected = { stored: new Map(), natural: new Map() };
     for (const [tileId, cell] of Object.entries(inventories)) {
+        const objects = {};
+        for (const container of cell.containers ?? [])
+            objects[container.definition.id] =
+                (objects[container.definition.id] ?? 0) + 1;
         for (const [kind, quantities] of [
-            ["stored", { ...cell.food, ...cell.materials }],
+            ["stored", { ...cell.food, ...cell.materials, ...objects }],
             ["natural", cell.naturalResources],
         ]) {
             for (const [id, quantity] of Object.entries(quantities))

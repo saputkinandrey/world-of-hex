@@ -23,6 +23,7 @@ const expenseLabels: Record<ExpensePurpose, string> = {
     storage: "Порча",
     field: "Полевые работы",
     construction: "Строительство",
+    inventory: "Инвентарь и тара",
     production: "Производство",
     disposal: "Утилизация",
     land: "Использование участка",

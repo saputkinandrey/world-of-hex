@@ -24,6 +24,7 @@ import { calculateGrainRation } from "./grain-ration";
 import { residentNutritionNeeds } from "./resident-profile";
 import { residentDiet, type ResidentDiet } from "./resident-diets";
 export interface WeeklyConsumptionInput {
+    days?: number;
     stock: Stock;
     storageLossProgress?: FoodStorageProgress;
     diets: readonly ResidentDiet[];
@@ -59,7 +60,7 @@ const emptyNutrition = (): RationTarget => ({
     weightLbs: 0,
     taste: 0,
 });
-function addLines(
+export function addLines(
     target: ConsumptionLine[],
     source: readonly ConsumptionLine[],
 ): void {
@@ -83,7 +84,9 @@ type NutritionTotals = Pick<
     ConsumptionResult,
     "required" | "supplied" | "deficit"
 >;
-function sumNutrition(reports: readonly NutritionTotals[]): NutritionTotals {
+export function sumNutrition(
+    reports: readonly NutritionTotals[],
+): NutritionTotals {
     const result = {
         required: emptyNutrition(),
         supplied: emptyNutrition(),
@@ -100,6 +103,9 @@ function sumNutrition(reports: readonly NutritionTotals[]): NutritionTotals {
 }
 export function consumeWeek(input: WeeklyConsumptionInput): WeeklyConsumption {
     const { scenario } = input;
+    const duration = input.days ?? DAYS_PER_WEEK;
+    if (!Number.isInteger(duration) || duration < 1 || duration > DAYS_PER_WEEK)
+        throw new Error("Invalid nutrition interval.");
     if (
         new Set(scenario.residents.map((resident) => resident.id)).size !==
         scenario.residents.length
@@ -134,7 +140,7 @@ export function consumeWeek(input: WeeklyConsumptionInput): WeeklyConsumption {
         }),
     );
     const lossByGood = new Map<string, FoodStorageLoss>();
-    for (let day = 1; day <= DAYS_PER_WEEK; day++) {
+    for (let day = 1; day <= duration; day++) {
         const otherRations = diets.map((diet, index) =>
             limitRationMass({
                 ration: diet.ration.filter(
@@ -208,8 +214,7 @@ export function consumeWeek(input: WeeklyConsumptionInput): WeeklyConsumption {
             for (const part of ["required", "supplied", "deficit"] as const)
                 for (const key of nutrientKeys)
                     resident[part][key] +=
-                        daily[part][key] /
-                        (key === "taste" ? DAYS_PER_WEEK : 1);
+                        daily[part][key] / (key === "taste" ? duration : 1);
         });
         for (const line of consumed) {
             const remaining = (stock[line.goodId] ?? 0) - line.consumed;
@@ -244,7 +249,7 @@ export function consumeWeek(input: WeeklyConsumptionInput): WeeklyConsumption {
     }
     const lines: ConsumptionLine[] = [];
     for (const resident of residents) addLines(lines, resident.lines);
-    const days = Array.from({ length: DAYS_PER_WEEK }, (_, index) => ({
+    const days = Array.from({ length: duration }, (_, index) => ({
         day: index + 1,
         ...sumNutrition(residents.map((resident) => resident.days[index])),
     }));

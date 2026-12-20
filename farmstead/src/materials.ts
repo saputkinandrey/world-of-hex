@@ -3,6 +3,9 @@ export const EARTH_ID = "excavated-earth";
 export const PLANK_ID = "plank-2-inch";
 export const STRAW_ID = "barley-straw";
 export const OFFCUTS_ID = "wood-offcuts";
+export const CLOTH_ID = "prepared-cloth";
+export const SACK_ID = "bulk-sack";
+export const SACK_TARE_KG = 0.5;
 const PENDING_OUTPUT_PREFIX = "pending-material:";
 export interface PendingOutputReference {
     resourceId: string;
@@ -38,9 +41,11 @@ interface ConstructionGood {
     id: string;
     name: string;
     massKgPerUnit: number;
-    unit: "kg" | "m3";
+    unit: "kg" | "m3" | "item";
 }
 export const constructionGoods = [
+    { id: SACK_ID, name: "Мешок для сыпучих товаров", massKgPerUnit: SACK_TARE_KG, unit: "item" },
+    { id: CLOTH_ID, name: "Ткань для пошива", massKgPerUnit: 1, unit: "kg" },
     {
         id: STRAW_ID,
         name: "Солома ячменя (сухая)",

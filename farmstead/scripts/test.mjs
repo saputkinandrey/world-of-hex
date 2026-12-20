@@ -12,7 +12,9 @@ for (const args of [
     [require.resolve("typescript/bin/tsc"), "-p", "tsconfig.test.json"],
     [
         "--test",
+        "scripts/container-inventory.test.mjs",
         "scripts/settlement.test.mjs",
+        "scripts/mobility.test.mjs",
         "scripts/simulation-worker.test.mjs",
         "scripts/resource-index.test.mjs",
         "scripts/projects.test.mjs",

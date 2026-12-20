@@ -1,4 +1,9 @@
 import { physicalEntity } from "./physical-entities";
+import {
+    orderInventoryOperation,
+    type InventoryOperationRequest,
+} from "./inventory-operations";
+import { reservedLotQuantity } from "./stock-lots";
 import { WORK_TOLERANCE, type FieldCampaign } from "@wohex/domain-data/economy";
 import {
     productionRecipe,
@@ -6,7 +11,12 @@ import {
     productionOutput,
     productionLocations,
 } from "./production";
-import { resourceIndex, type ResourceIndex } from "./resource-index";
+import {
+    resourceIndex,
+    stockAccessIndex,
+    type ResourceIndex,
+    type StockAccessIndex,
+} from "./resource-index";
 import {
     ResourceAvailability,
     ProductionAvailability,
@@ -65,6 +75,7 @@ interface DeliveryPlan {
 // Consumer adapters supply requirements, never their own allocation algorithms.
 class SupplyAllocation {
     private readonly index: ResourceIndex;
+    private readonly accessIndex: StockAccessIndex;
     private readonly pools = new Map<string, QuantityPool>();
     private readonly outputPools = new Map<string, QuantityPool>();
     readonly limits = new Map<string, number>();
@@ -72,6 +83,8 @@ class SupplyAllocation {
     private readonly incoming = new Map<string, number>();
     private readonly needs = new Map<string, number>();
     private readonly deliveries: DeliveryPlan[] = [];
+    private readonly packedClaims = new Map<string, number>();
+    private readonly unpackJobs = new Set<string>();
     private readonly sourceOrders = new Map<
         QuantityPool,
         Map<string, Source[]>
@@ -83,6 +96,7 @@ class SupplyAllocation {
     nextId: number;
     constructor(private readonly input: WorkSupplyInput) {
         this.index = resourceIndex(input.inventories);
+        this.accessIndex = stockAccessIndex(input.inventories);
         this.jobs = input.work.jobs.map((job, index) => {
             this.jobPositions.set(job.id, index);
             if (job.demandPriority === undefined) return job;
@@ -100,7 +114,9 @@ class SupplyAllocation {
         let pool = this.pools.get(key);
         if (!pool) {
             pool = new ResourceAvailability(
-                (natural ? this.index.natural : this.index.stored).get(id),
+                (natural ? this.index.natural : this.accessIndex.available).get(
+                    id,
+                ),
                 {
                     quantityStep: natural
                         ? undefined
@@ -554,6 +570,119 @@ class SupplyAllocation {
             need -= amount;
         }
     }
+    private packed(demand: SupplyDemand): void {
+        if (
+            demand.flow.entity.kind !== "good" ||
+            demand.manualOrderId ||
+            demand.productionJobId
+        )
+            return;
+        let need = this.needs.get(demand.id) ?? 0;
+        if (need <= WORK_TOLERANCE) return;
+        for (const tileId of this.accessIndex.contained
+            .get(demand.flow.entity.id)
+            ?.keys() ?? []) {
+            const cell = this.input.inventories[tileId];
+            if (
+                tileId !== demand.tileId &&
+                findHaulingDistance(
+                    this.input.scenario,
+                    tileId,
+                    demand.tileId,
+                ) === null
+            )
+                continue;
+            for (const lot of cell.lots ?? []) {
+                if (need <= WORK_TOLERANCE) break;
+                if (
+                    lot.goodId !== demand.flow.entity.id ||
+                    lot.containerId === null
+                )
+                    continue;
+                const container = cell.containers?.find(
+                    (entry) => entry.id === lot.containerId,
+                );
+                if (!container) continue;
+                const free =
+                    lot.quantity -
+                    reservedLotQuantity(lot) -
+                    (this.packedClaims.get(lot.id) ?? 0);
+                const amount = Math.max(0, Math.min(need, free));
+                const step = physicalEntity(lot.goodId).quantityStep;
+                const quantity = step
+                    ? Math.floor(amount / step + WORK_TOLERANCE) * step
+                    : amount;
+                if (quantity <= WORK_TOLERANCE) continue;
+                let extraction = container;
+                while (extraction.parentId !== null) {
+                    const parent = cell.containers!.find(
+                        (entry) => entry.id === extraction.parentId,
+                    )!;
+                    if (parent.parentId === null) break;
+                    extraction = parent;
+                }
+                const request: InventoryOperationRequest =
+                    extraction.parentId !== null
+                        ? {
+                              action: "nest",
+                              tileId,
+                              containerId: extraction.id,
+                              parentId: null,
+                          }
+                        : {
+                              action: "unpack",
+                              tileId,
+                              lotId: lot.id,
+                              containerId: lot.containerId,
+                              quantity,
+                          };
+                let job = this.jobs.find(
+                    (entry) =>
+                        isActiveJob(entry) &&
+                        ((entry.inventoryOperation?.request.action ===
+                            "unpack" &&
+                            request.action === "unpack" &&
+                            entry.inventoryOperation.request.lotId ===
+                                lot.id) ||
+                            (entry.inventoryOperation?.request.action ===
+                                "nest" &&
+                                request.action === "nest" &&
+                                entry.inventoryOperation.request.containerId ===
+                                    request.containerId &&
+                                entry.inventoryOperation.request.parentId ===
+                                    null)),
+                );
+                if (!job) {
+                    const ordered = orderInventoryOperation(
+                        {
+                            ...this.input.work,
+                            jobs: this.jobs,
+                            nextId: this.nextId,
+                        },
+                        this.input.inventories,
+                        this.input.scenario,
+                        request,
+                    );
+                    this.nextId = ordered.nextId;
+                    job = {
+                        ...ordered.jobs[ordered.jobs.length - 1],
+                        parentId: demand.jobId ?? null,
+                        stockReservationId: demand.stockReservationId,
+                        priority: demand.priority,
+                    };
+                    this.jobPositions.set(job.id, this.jobs.length);
+                    this.jobs.push(job);
+                }
+                this.unpackJobs.add(job.id);
+                this.packedClaims.set(
+                    lot.id,
+                    (this.packedClaims.get(lot.id) ?? 0) + quantity,
+                );
+                need -= quantity;
+            }
+        }
+        this.needs.set(demand.id, need);
+    }
     allocate(demands: readonly SupplyDemand[]): void {
         const consumers = demands.filter(
             (demand) => demand.claimLocalStock !== false,
@@ -566,6 +695,7 @@ class SupplyAllocation {
         this.allocateConsumers(consumers);
         for (const demand of targets) this.local(demand);
         for (const demand of targets) this.physical(demand);
+        for (const demand of demands) this.packed(demand);
         for (const demand of demands) this.future(demand);
         const retained = new Set<string>();
         for (const part of this.deliveries) {
@@ -606,6 +736,21 @@ class SupplyAllocation {
                 this.cancel(order);
     }
     finish(): WorkSupplyResult {
+        this.jobs = this.jobs.map((job) =>
+            job.kind === "inventory" &&
+            (job.inventoryOperation?.request.action === "unpack" ||
+                job.inventoryOperation?.request.action === "nest") &&
+            (job.parentId !== null || job.stockReservationId) &&
+            isActiveJob(job) &&
+            !this.unpackJobs.has(job.id)
+                ? {
+                      ...job,
+                      status: "cancelled",
+                      blockedReason:
+                          "Потребность извлечения завершена или отменена",
+                  }
+                : job,
+        );
         this.jobs = this.jobs.map((job) =>
             job.kind === "production" &&
             (job.parentId !== null || job.stockReservationId) &&

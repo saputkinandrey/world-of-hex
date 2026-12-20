@@ -14,8 +14,15 @@ import {
 import { physicalEntity } from "./physical-entities";
 import { indexCellChange } from "./resource-index";
 import type { NaturalResourceStock } from "./forest-resources";
+import {
+    materializeStock,
+    looseQuantities,
+    withdrawLooseStock,
+    projectPhysicalStock,
+    type PhysicalStock,
+} from "./stock-lots";
 
-export interface CellInventory {
+export interface CellInventory extends PhysicalStock {
     food: Stock;
     materials: MaterialStock;
     naturalResources: NaturalResourceStock;
@@ -46,6 +53,14 @@ export function setCellInventory(
     for (const [id, quantity] of Object.entries(inventory.food))
         assertResourceQuantity(id, quantity);
     if (inventories[tileId] === inventory) return inventories;
+    if (
+        inventory.lots ||
+        inventory.containers ||
+        Object.values({ ...inventory.food, ...inventory.materials }).some(
+            (quantity) => quantity! > 0,
+        )
+    )
+        inventory = materializeStock(inventory, tileId);
     const next = { ...inventories, [tileId]: inventory };
     indexCellChange(inventories, next, tileId);
     observeCellChange(inventories, next, tileId);
@@ -54,8 +69,12 @@ export function setCellInventory(
 export function totalFood(inventories: CellInventories): Stock {
     const total: Record<string, number> = {};
     for (const cell of Object.values(inventories))
-        for (const [id, quantity] of Object.entries(cell.food))
+        for (const [id, quantity] of Object.entries(
+            physicalCellQuantities(cell),
+        )) {
+            if (constructionGood(id)) continue;
             total[id] = (total[id] ?? 0) + quantity;
+        }
     return total;
 }
 export function totalMaterials(inventories: CellInventories): MaterialStock {
@@ -63,7 +82,8 @@ export function totalMaterials(inventories: CellInventories): MaterialStock {
         constructionGoods.map((good) => [
             good.id,
             Object.values(inventories).reduce(
-                (sum, cell) => sum + (cell.materials[good.id] ?? 0),
+                (sum, cell) =>
+                    sum + (physicalCellQuantities(cell)[good.id] ?? 0),
                 0,
             ),
         ]),
@@ -82,6 +102,8 @@ export function resourceQuantity(
     inventory: CellInventory,
     goodId: string,
 ): number {
+    if (inventory.lots)
+        return looseQuantities(inventory.lots, true)[goodId] ?? 0;
     return constructionGood(goodId)
         ? (inventory.materials[goodId as keyof MaterialStock] ?? 0)
         : (inventory.food[goodId] ?? 0);
@@ -94,7 +116,10 @@ export function changeResource(
 ): CellInventories {
     const cell = cellInventory(inventories, tileId);
     resourceMassKg(goodId);
-    const quantity = resourceQuantity(cell, goodId) + delta;
+    const current = constructionGood(goodId)
+        ? (cell.materials[goodId as keyof MaterialStock] ?? 0)
+        : (cell.food[goodId] ?? 0);
+    const quantity = current + delta;
     if (!Number.isFinite(quantity) || quantity < -WORK_TOLERANCE)
         throw new Error("Insufficient stock in cell: " + tileId);
     return setCellInventory(
@@ -133,20 +158,44 @@ export function transferResource(
     quantity: number,
 ): CellInventories {
     assertResourceQuantity(goodId, quantity);
+    if (fromTileId === toTileId || quantity === 0) return inventories;
     const sourceProgress =
         cellInventory(inventories, fromTileId).storageLossProgress?.[goodId] ??
         0;
-    const withdrawn = changeResource(
-        inventories,
+    const source = materializeStock(
+        cellInventory(inventories, fromTileId),
         fromTileId,
-        goodId,
-        -quantity,
     );
+    const targetStock = materializeStock(
+        cellInventory(inventories, toTileId),
+        toTileId,
+    );
+    const withdrawal = withdrawLooseStock(source, goodId, quantity, fromTileId);
+    const afterSource = {
+        ...source,
+        ...withdrawal.stock,
+        storageLossProgress: source.storageLossProgress
+            ? storageProgressAfterWithdrawal(
+                  source.storageLossProgress,
+                  goodId,
+                  resourceQuantity(source, goodId),
+                  looseQuantities(withdrawal.stock.lots, true)[goodId] ?? 0,
+              )
+            : undefined,
+    };
+    const withdrawn = setCellInventory(inventories, fromTileId, afterSource);
     const carried =
         sourceProgress -
         (cellInventory(withdrawn, fromTileId).storageLossProgress?.[goodId] ??
             0);
-    const delivered = changeResource(withdrawn, toTileId, goodId, quantity);
+    const delivered = setCellInventory(
+        withdrawn,
+        toTileId,
+        projectPhysicalStock({
+            ...targetStock,
+            lots: [...targetStock.lots, ...withdrawal.portions],
+        }),
+    );
     if (carried <= 0) return delivered;
     const target = cellInventory(delivered, toTileId);
     return setCellInventory(delivered, toTileId, {
@@ -156,4 +205,39 @@ export function transferResource(
             [goodId]: (target.storageLossProgress?.[goodId] ?? 0) + carried,
         },
     });
+}
+
+export function physicalCellQuantities(
+    cell: CellInventory,
+): Record<string, number> {
+    if (!cell.lots) return { ...cell.food, ...cell.materials };
+    const result: Record<string, number> = {};
+    for (const lot of cell.lots)
+        result[lot.goodId] = (result[lot.goodId] ?? 0) + lot.quantity;
+    for (const container of cell.containers ?? [])
+        result[container.definition.id] = (result[container.definition.id] ?? 0) + 1;
+    return result;
+}
+export function availableCellFood(cell: CellInventory): Stock {
+    if (!cell.lots) return cell.food;
+    return Object.fromEntries(
+        Object.entries(looseQuantities(cell.lots, true)).filter(
+            ([id]) => !constructionGood(id),
+        ),
+    );
+}
+export function foodAfterAvailableWithdrawal(
+    cell: CellInventory,
+    remaining: Stock,
+): Stock {
+    const available = availableCellFood(cell);
+    return Object.fromEntries(
+        Object.entries(cell.food).map(([id, quantity]) => [
+            id,
+            Math.max(
+                0,
+                quantity! - (available[id] ?? 0) + (remaining[id] ?? 0),
+            ),
+        ]),
+    );
 }
