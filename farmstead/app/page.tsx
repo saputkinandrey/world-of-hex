@@ -1,6 +1,6 @@
-import { Farmstead } from "../components/farmstead";
+import { Alkiopolis } from "../components/alkiopolis";
 import { loadHelpArticles } from "./help-library";
 export default async function Page() {
     const helpArticles = await loadHelpArticles();
-    return <Farmstead helpArticles={helpArticles} />;
+    return <Alkiopolis helpArticles={helpArticles} />;
 }

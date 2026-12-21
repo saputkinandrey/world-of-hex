@@ -1,4 +1,5 @@
 "use client";
+import { WorldMapButton } from "./world-map";
 import { useCallback, useEffect, useState, useMemo } from "react";
 import { DAYS_PER_WEEK, summarizePopulation } from "@wohex/domain-data/economy";
 import { useSimulation } from "./use-simulation";
@@ -23,6 +24,7 @@ import { formatPersonDays } from "./format";
 import { calendarWeekLabel } from "./calendar-label";
 import { getHousingStatus } from "../src/housing";
 import { resourceMassKg } from "../src/cell-inventory";
+import type { NewGameCommand } from "../src/simulation-session";
 const sections = [
     ["territory", "Карта", 51],
     ["population", "Жители", 49],
@@ -36,15 +38,21 @@ const sections = [
 type SectionId = (typeof sections)[number][0];
 interface FarmsteadProps {
     helpArticles: readonly HelpArticle[];
+    initialCommand: NewGameCommand;
+    onRestart: () => void;
 }
-export function Farmstead({ helpArticles }: FarmsteadProps) {
+export function Farmstead({
+    helpArticles,
+    initialCommand,
+    onRestart,
+}: FarmsteadProps) {
     const [section, setSection] = useState<SectionId>("territory");
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [cellTarget, setCellTarget] = useState<CellInspectorTarget | null>(
         null,
     );
     const [showError, setShowError] = useState(true);
-    const { snapshot, busy, error, dispatch } = useSimulation();
+    const { snapshot, busy, error, dispatch } = useSimulation(initialCommand);
     const populationModel = useMemo(
         () =>
             snapshot ? summarizePopulation(snapshot.scenario.population) : null,
@@ -132,6 +140,22 @@ export function Farmstead({ helpArticles }: FarmsteadProps) {
                     <strong>Новый хутор</strong>
                 </div>
                 <div className="hex-status">
+                    {snapshot.scenario.expedition && (
+                        <span title="Капитал предприятия после покупок">
+                            $
+                            {snapshot.scenario.expedition.money.toLocaleString(
+                                "ru-RU",
+                                {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                },
+                            )}{" "}
+                            · {snapshot.scenario.expedition.order.wagons.length}{" "}
+                            пов. ·{" "}
+                            {snapshot.scenario.expedition.order.oxen.length}{" "}
+                            быков
+                        </span>
+                    )}
                     <span title="Население">
                         <KitIcon id={49} />
                         <b>{population.residents}</b>
@@ -158,10 +182,7 @@ export function Farmstead({ helpArticles }: FarmsteadProps) {
                     aria-label="Новое поселение"
                     disabled={busy}
                     onClick={() => {
-                        dispatch({
-                            type: "new-game",
-                            seed: crypto.getRandomValues(new Uint32Array(1))[0],
-                        });
+                        onRestart();
                         setSelectedId(null);
                         setCellTarget(null);
                     }}
@@ -170,6 +191,7 @@ export function Farmstead({ helpArticles }: FarmsteadProps) {
                 </KitButton>
             </header>
             <nav className="hex-navigation" aria-label="Разделы поселения">
+                <WorldMapButton navigation />
                 {sections.map(([id, label, icon]) => (
                     <button
                         key={id}

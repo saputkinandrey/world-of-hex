@@ -1,3 +1,4 @@
+import type { ExpeditionManifest } from "./expedition";
 import type { ResidentProfession } from "./resident-professions";
 import type {
     ManufacturedObject,
@@ -44,13 +45,24 @@ export interface MapTile {
     fieldId?: string;
 }
 
+export interface HouseholdPortrait {
+    wealth: string;
+    contribution: number;
+    summary: string;
+    history: string;
+}
+
 export interface Household {
+    portrait?: HouseholdPortrait;
     id: string;
     name: string;
     members: Record<string, number>;
 }
 
 export interface Resident {
+    age?: number;
+    relationship?: string;
+    occupation?: string;
     attributes: import("@wohex/domain-data/rps/characters").AttributeSet;
     id: string;
     householdId: string;
@@ -94,6 +106,7 @@ export interface SettlementSite extends SiteDefinition {
 }
 
 export interface FarmsteadScenario {
+    expedition?: ExpeditionManifest;
     id: string;
     version: string;
     name: string;

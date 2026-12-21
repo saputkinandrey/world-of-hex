@@ -12,7 +12,8 @@
         "start": "next start -H 127.0.0.1 -p 3007",
         "typecheck": "tsc --noEmit",
         "pretest": "npm run domain:build",
-        "test": "node scripts/test.mjs"
+        "test": "node scripts/test.mjs",
+        "world:survey": "node scripts/world-survey.mjs"
     },
     "dependencies": {
         "@wohex/domain-data": "file:../packages/domain-data",

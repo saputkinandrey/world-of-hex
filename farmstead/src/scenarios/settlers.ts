@@ -1,5 +1,5 @@
 import { granaryDefinition } from "@wohex/domain-data/economy";
-import { createResidents } from "../residents";
+import { createAlkiopolisFamilies } from "./alkiopolis-families";
 import { initialCellQuality, initialRiverFlow } from "../cell-quality";
 import {
     calculateFieldPlan,
@@ -12,19 +12,10 @@ import type { FarmsteadScenario, Household, MapTile } from "../scenario-types";
 import { levktry } from "./levktry";
 import { weeklyGrainRequirementKg } from "../grain-ration";
 import { getGoodMassKg } from "../catalog";
-import vehiclesSource from "../../../project-sources/vehicles.json";
+import { quoteExpedition, WAGON_PAYLOAD_KG } from "../expedition";
+import type { ExpeditionOrder } from "../expedition";
 
-const MIN_FAMILIES = 1;
-const MAX_FAMILIES = 5;
 const STARTING_GRAIN_STEP_KG = 10;
-const SOURCE_POUNDS_PER_TON = 2000;
-const wagon = vehiclesSource.vehicles.find(
-    (vehicle) => vehicle.name === "Wagon",
-);
-if (!wagon) throw new Error("Missing Wagon source definition.");
-const WAGON_PAYLOAD_KG =
-    Number(wagon.load) * SOURCE_POUNDS_PER_TON * KILOGRAMS_PER_POUND;
-
 // Deterministic per seed; the UI supplies a fresh seed for each new game.
 function randomSource(seed: number): () => number {
     let value = seed >>> 0;
@@ -34,66 +25,37 @@ function randomSource(seed: number): () => number {
     };
 }
 
-const INFANT_REDISTRIBUTION_BANDS = [
-    "infants",
-    "children",
-    "teenagers",
-] as const;
-
-function redistributeInfants(households: readonly Household[]): Household[] {
-    let assigned = 0;
-    return households.map((household) => {
-        const members: Household["members"] = {
-            ...household.members,
-            infants: 0,
-        };
-        for (let index = 0; index < household.members.infants; index++) {
-            const band =
-                INFANT_REDISTRIBUTION_BANDS[
-                    assigned % INFANT_REDISTRIBUTION_BANDS.length
-                ];
-            members[band]++;
-            assigned++;
-        }
-        return { ...household, members };
-    });
+export interface CaravanSelection {
+    worldRoute?: import("../world-routing").WorldRoute;
+    householdIds: readonly string[];
+    grainKg?: number;
+    order?: ExpeditionOrder;
 }
 
-export function createSettlerScenario(seed: number): FarmsteadScenario {
+export function createSettlerScenario(
+    seed: number,
+    selection?: CaravanSelection,
+): FarmsteadScenario {
     if (!Number.isSafeInteger(seed)) throw new Error("Invalid scenario seed.");
     const random = randomSource(seed);
     const integer = (min: number, max: number) =>
         min + Math.floor(random() * (max - min + 1));
-    const sourceAdults = levktry.population.find(
-        (group) => group.id === "adults",
-    )!.count;
-    const households: Household[] = redistributeInfants(
-        Array.from(
-            { length: integer(MIN_FAMILIES, MAX_FAMILIES) },
-            (_, index) => {
-                // Household size is a prototype assumption; age proportions and
-                // labour/consumption coefficients come from the Levktry snapshot.
-                const adults = integer(2, 4);
-                return {
-                    id: `household-${index + 1}`,
-                    name: `Семья ${index + 1}`,
-                    members: Object.fromEntries(
-                        levktry.population.map((group) => {
-                            const expected =
-                                (adults * group.count) / sourceAdults;
-                            return [
-                                group.id,
-                                group.id === "adults"
-                                    ? adults
-                                    : Math.floor(expected) +
-                                      (random() < expected % 1 ? 1 : 0),
-                            ];
-                        }),
-                    ),
-                };
-            },
-        ),
-    );
+    const families = createAlkiopolisFamilies(seed);
+    let households = families.households;
+    const allHouseholds = households;
+    const availableResidents = families.residents;
+    if (selection) {
+        const ids = new Set(selection.householdIds);
+        if (
+            !ids.size ||
+            ids.size !== selection.householdIds.length ||
+            [...ids].some(
+                (id) => !households.some((family) => family.id === id),
+            )
+        )
+            throw new Error("Invalid caravan households.");
+        households = households.filter((family) => ids.has(family.id));
+    }
     const population = levktry.population.map((group) => ({
         ...group,
         count: households.reduce(
@@ -127,7 +89,9 @@ export function createSettlerScenario(seed: number): FarmsteadScenario {
             };
         },
     );
-    const residents = createResidents(households, seed);
+    const residents = availableResidents.filter((resident) =>
+        households.some((family) => family.id === resident.householdId),
+    );
     const weeklyNeed = weeklyGrainRequirementKg(
         population,
         levktry.crop.goodId,
@@ -144,15 +108,40 @@ export function createSettlerScenario(seed: number): FarmsteadScenario {
     });
     const seedKg =
         fieldPlan.requiredAreaHectares * levktry.crop.seedKgPerHectare;
-    const initialGrainKg =
+    const requiredGrainKg =
         Math.ceil((halfYearKg + seedKg) / STARTING_GRAIN_STEP_KG) *
         STARTING_GRAIN_STEP_KG;
-    const wagons = Math.max(
-        households.length,
-        Math.ceil(initialGrainKg / WAGON_PAYLOAD_KG),
-    );
+    const initialGrainKg = selection?.grainKg ?? requiredGrainKg;
+    if (!Number.isFinite(initialGrainKg) || initialGrainKg < requiredGrainKg)
+        throw new Error(
+            "Caravan grain is below the required food and seed reserve.",
+        );
+    const order = selection?.order;
+    const quote = order
+        ? quoteExpedition(
+              allHouseholds,
+              selection!.householdIds,
+              requiredGrainKg,
+              order,
+          )
+        : null;
+    if (quote?.errors.length) throw new Error(quote.errors.join(" "));
+    if (order && order.grainKg !== initialGrainKg)
+        throw new Error("Grain and order disagree.");
+    const wagons = order?.wagons.length ?? 0;
     return {
         ...levktry,
+        expedition:
+            order && quote
+                ? {
+                      worldRoute: selection?.worldRoute,
+                      founderIds: allHouseholds.map((f) => f.id),
+                      capital: quote.capital,
+                      spent: quote.total,
+                      money: quote.remaining,
+                      order,
+                  }
+                : undefined,
         id: `settlers-${seed}`,
         version: "0.3.0",
         name: "Новый хутор",

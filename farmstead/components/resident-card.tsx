@@ -37,12 +37,17 @@ export function ResidentCard(props: ResidentCardProps) {
             <div className="resident-card-identity">
                 <ResidentSprite resident={resident} />
                 <span>
-                    {age} ·{" "}
+                    {resident.age !== undefined ? `${resident.age} лет` : age} ·{" "}
                     {resident.profession
                         ? residentProfessions[resident.profession]
                         : "Без профессии"}
                 </span>
             </div>
+            {resident.relationship && (
+                <p>
+                    {resident.relationship} · {resident.occupation}
+                </p>
+            )}
             {props.commandError && (
                 <Paper className="dialog-error">
                     <p role="alert" title={props.commandError.stack}>

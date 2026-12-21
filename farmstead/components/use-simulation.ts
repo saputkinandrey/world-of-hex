@@ -11,6 +11,7 @@ import { ObservableValue } from "../src/observable";
 import { mergeSnapshot } from "../src/snapshot-update";
 import type {
     GameCommand,
+    NewGameCommand,
     SimulationSnapshot,
 } from "../src/simulation-session";
 import type {
@@ -20,7 +21,7 @@ import type {
 
 // UI selections never enter this protocol. The worker receives game commands
 // and publishes a coherent state/forecast pair in command order.
-export function useSimulation() {
+export function useSimulation(initialCommand: NewGameCommand) {
     const workerRef = useRef<Worker | null>(null);
     const nextId = useRef(0);
     const pending = useRef(new Set<number>());
@@ -122,10 +123,7 @@ export function useSimulation() {
             workerRef.current = null;
             worker.terminate();
         };
-        dispatch({
-            type: "new-game",
-            seed: crypto.getRandomValues(new Uint32Array(1))[0],
-        });
+        dispatch(initialCommand);
         return () => {
             worker.onmessage = null;
             worker.onerror = null;
@@ -133,7 +131,7 @@ export function useSimulation() {
             workerRef.current = null;
             pending.current.clear();
         };
-    }, [dispatch, values, setBusy, setError]);
+    }, [dispatch, values, setBusy, setError, initialCommand]);
 
     return { snapshot, busy, error, dispatch };
 }

@@ -1,5 +1,8 @@
 import type { FarmsteadScenario } from "./scenario-types";
-import { createSettlerScenario } from "./scenarios/settlers";
+import {
+    createSettlerScenario,
+    type CaravanSelection,
+} from "./scenarios/settlers";
 import {
     applyCommand,
     createFarmstead,
@@ -11,7 +14,12 @@ import {
 import { scenarioWithTerritory } from "./territory-state";
 import { ObservableValue, derivedValue } from "./observable";
 
-export type GameCommand = FarmsteadCommand | { type: "new-game"; seed: number };
+export interface NewGameCommand {
+    type: "new-game";
+    seed: number;
+    selection?: CaravanSelection;
+}
+export type GameCommand = FarmsteadCommand | NewGameCommand;
 export interface SimulationSnapshot {
     scenario: FarmsteadScenario;
     state: FarmsteadState;
@@ -42,7 +50,7 @@ export class SimulationSession {
     dispatch(command: GameCommand): SimulationSnapshot {
         const scenario =
             command.type === "new-game"
-                ? createSettlerScenario(command.seed)
+                ? createSettlerScenario(command.seed, command.selection)
                 : this.scenario;
         if (!scenario) throw new Error("Simulation has not been initialized.");
         const state =
