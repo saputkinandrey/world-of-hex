@@ -25,6 +25,10 @@
 - Shared skills live in `.agents/skills/<name>/SKILL.md`. Codex loads them directly; Claude Code loads them through a short pointer in `.claude/skills/<name>/SKILL.md`. Edit only the shared file; when adding a skill or changing its `name` or `description`, update the pointer too.
 - Use the `work-on-feature` skill when developing or changing a feature.
 
+## Parallel Work Slots
+- This checkout is the master copy. Before the first file change of any project task, use the `work-in-slot` skill: reserve a slot, then do all work for that task only there. Investigation that changes nothing does not need a slot.
+- Only changes to the shared rules (`AGENTS.md` files, `farmstead/RULES`, `.agents`, `.claude`, `.codex`) are made in the master copy; slots link to them.
+
 ## Agent Tooling Workflow
 - Prefer stable repo-local wrappers for repeated local operations so command prefixes stay short and reusable.
 - Prefer commands such as `npm run mongo:query`, `npm run docker:logs:api`, `npm run docker:logs:mongo`, and `npm run docker:up` over long inline `docker compose ...` or `mongosh --eval ...` commands.

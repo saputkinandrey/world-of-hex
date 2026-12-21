@@ -12,6 +12,10 @@
         "packages/*"
     ],
     "scripts": {
+        "slot:init": "node scripts/slots.mjs init",
+        "slot:status": "node scripts/slots.mjs status",
+        "slot:reserve": "node scripts/slots.mjs reserve",
+        "slot:release": "node scripts/slots.mjs release",
         "backend:dev": "npm --prefix backend run start:dev",
         "infra:up": "docker compose --env-file backend/.env -f backend/docker-compose.document.yaml up -d mongo redis",
         "admin:dev": "npm --prefix admin run dev",
