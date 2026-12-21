@@ -19,7 +19,7 @@ import {
 import {
     availability,
     actionCost,
-    equipmentCost,
+    BASE_ACTION_AP,
     actionPointBudget,
     distance,
     fieldPosition,
@@ -505,14 +505,14 @@ export default function Battle({
                             action={{ type: "move", direction: "advance" }}
                             onAction={onAction}
                         >
-                            Подойти · {player.movementSteps + 1} ОД
+                            Подойти · {BASE_ACTION_AP} ОД
                         </ActionButton>
                         <ActionButton
                             duel={duel}
                             action={{ type: "move", direction: "retreat" }}
                             onAction={onAction}
                         >
-                            Отойти · {player.movementSteps + 1} ОД
+                            Отойти · {BASE_ACTION_AP} ОД
                         </ActionButton>
                         {player.combatant.state.prone && (
                             <ActionButton
@@ -574,7 +574,7 @@ export default function Battle({
                             onAction={onAction}
                         >
                             Уклонение ({defenseLabel(player.combatant, "dodge")}
-                            ) · {player.movementSteps + 1} ОД
+                            ) · {BASE_ACTION_AP} ОД
                         </ActionButton>
                     </div>
                     <CombatTable duel={duel} onAction={onAction} />
@@ -764,7 +764,7 @@ export default function Battle({
                                     )}
                                     <p>
                                         {back
-                                            ? `Одна защита против следующей атаки. Сохраняется до использования. Подготовка: ${equipmentCost(player, entry.itemId)} ОД.`
+                                            ? `Одна защита против следующей атаки. Сохраняется до использования. Подготовка: ${BASE_ACTION_AP} ОД.`
                                             : "После разрешения действия карта возвращается в руку."}
                                     </p>
                                     <div className="card-bottom">
@@ -812,12 +812,7 @@ export default function Battle({
                                                         {defense === "block"
                                                             ? "Блок"
                                                             : "Парирование"}{" "}
-                                                        ·{" "}
-                                                        {equipmentCost(
-                                                            player,
-                                                            entry.itemId,
-                                                        )}{" "}
-                                                        ОД
+                                                        · {BASE_ACTION_AP} ОД
                                                     </Button>
                                                 </span>
                                             </Tooltip>

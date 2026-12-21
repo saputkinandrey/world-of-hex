@@ -337,3 +337,17 @@ restore 2 AP and reset activation counters. FIFO queues survive resource shortag
 Attacks resolve at segment boundaries. Heavy physical cards recover for 10 seconds.
 Draw defaults to 20 seconds; setup also offers 10 and 30 seconds.
 The turn-based route retains its own timing and resource rules.
+
+### Current resolution range and flat action prices
+
+This section supersedes earlier progressive AP pricing in both stands. Each
+ordinary movement step, attack, defense, and equipment activation (Aim, Fire,
+Bayonet) costs 1 AP regardless of previous uses. Movement and dodge still share
+the existing movement budget. Shield Slam retains its free first step and pays
+1 AP for each remaining step. Fixed card surcharges, FP costs, and free-attack
+effects retain their rules; activation counts no longer determine prices.
+
+Prepared attacks check the current distance when they resolve. A target outside
+the weapon's reach or ranged profile is missed without damage or consumption
+of a prepared defense. Paid AP and spent projectiles are not refunded. Returning
+to valid range before resolution permits the attack to resolve normally.

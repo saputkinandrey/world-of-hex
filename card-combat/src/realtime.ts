@@ -1,4 +1,5 @@
 import { getEquipmentItem } from "@wohex/domain-data/rps/equipment";
+import { cardDefinition } from "./cards";
 import {
     availability,
     actionCost,
@@ -19,6 +20,8 @@ import type {
 export const SEGMENT_MS = 10000;
 export const HEAVY_COOLDOWN_MS = 10000;
 export const EXECUTION_MS = 1000;
+export const REALTIME_LANE_CAPACITY = 3;
+export type RealtimeActionLane = "attack" | "defense";
 export type DrawInterval = 10 | 20 | 30;
 export interface QueuedAction {
     id: number;
@@ -54,6 +57,50 @@ export function createRealtime(
 }
 function selectedCard(action: DuelAction): string | undefined {
     return "instanceId" in action ? action.instanceId : undefined;
+}
+export function realtimeActionLanes(
+    state: RealtimeBattle,
+    side: Side,
+    action: DuelAction,
+): readonly RealtimeActionLane[] {
+    if (
+        action.type === "guard" ||
+        (action.type === "move" && action.direction === "retreat")
+    )
+        return ["defense"];
+    if (action.type === "card") {
+        const card = state.duel.players[side].hand.find(
+            (entry) => entry.instanceId === action.instanceId,
+        );
+        if (card) {
+            const definition = cardDefinition(card.definitionId);
+            if (definition.effect === "shield-slam")
+                return ["attack", "defense"];
+            if (definition.effort === "maximum-defense") return ["defense"];
+        }
+    }
+    return ["attack"];
+}
+
+function laneAvailability(
+    state: RealtimeBattle,
+    side: Side,
+    action: DuelAction,
+): Availability {
+    const player = state.duel.players[side];
+    for (const lane of realtimeActionLanes(state, side, action)) {
+        const prepared =
+            lane === "attack" ? player.attacks.length : player.defenses.length;
+        const queued = state.queues[side].filter((entry) =>
+            realtimeActionLanes(state, side, entry.action).includes(lane),
+        ).length;
+        if (prepared + queued >= REALTIME_LANE_CAPACITY)
+            return {
+                allowed: false,
+                reason: `${lane === "attack" ? "Ряд атак" : "Ряд защит"} заполнен: максимум ${REALTIME_LANE_CAPACITY} действия`,
+            };
+    }
+    return { allowed: true };
 }
 function view(state: RealtimeBattle, side: Side, executingId?: number): Duel {
     const duel = structuredClone(state.duel);
@@ -98,7 +145,8 @@ export function queueAvailability(
     const duel = view(state, side);
     // Scheduling does not require current AP, but retains range, skill, resource and cooldown checks.
     duel.players[side].ap = 100000;
-    return availability(duel, action);
+    const status = availability(duel, action);
+    return status.allowed ? laneAvailability(state, side, action) : status;
 }
 export function enqueue(
     state: RealtimeBattle,
@@ -207,6 +255,30 @@ export function applyRealtimeControl(
 ): RealtimeBattle {
     const next = structuredClone(state);
     next.duel = performAction(view(state, side), action);
+    return next;
+}
+export function cancelRealtimeAttack(
+    state: RealtimeBattle,
+    side: Side,
+    attackId: string,
+): RealtimeBattle {
+    if (state.duel.winner !== null) throw new Error("Бой завершён");
+    const next = structuredClone(state);
+    const player = next.duel.players[side];
+    const index = player.attacks.findIndex((attack) => attack.id === attackId);
+    if (index < 0) throw new Error("Подготовленная атака не найдена");
+    const [attack] = player.attacks.splice(index, 1);
+    for (const opponent of next.duel.players)
+        for (const defense of opponent.defenses)
+            if (defense.attackId === attackId) delete defense.attackId;
+    for (const queue of next.queues)
+        for (const entry of queue)
+            if (
+                entry.action.type === "guard" &&
+                entry.action.attackId === attackId
+            )
+                delete entry.action.attackId;
+    next.duel.log.push(`Отмена подготовленной атаки: ${attack.weapon.name}.`);
     return next;
 }
 export function advanceRealtime(

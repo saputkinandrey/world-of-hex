@@ -62,6 +62,7 @@ import {
 } from "./types";
 
 const TAKE_WEAPON_AP = 3;
+export const BASE_ACTION_AP = 1;
 
 export function drawableWeapons(player: Duelist): HandCard[] {
     return player.deck.filter(
@@ -146,7 +147,7 @@ function movementPlan(duel: Duel, action: DuelAction): MovementPlan | null {
     let steps = 0;
     let ap = 0;
     while (steps < possibleSteps) {
-        const cost = player.movementSteps + steps + 1;
+        const cost = BASE_ACTION_AP;
         if (ap + cost > player.ap || player.movementAP + ap + cost > limit)
             break;
         ap += cost;
@@ -158,9 +159,7 @@ function shieldSlamPlan(duel: Duel): MovementPlan {
     const player = duel.players[duel.active];
     const steps = Math.max(0, distance(duel) - 1);
     const paidSteps = Math.max(0, steps - 1);
-    let ap = 0;
-    for (let index = 0; index < paidSteps; index++)
-        ap += player.movementSteps + index + 1;
+    const ap = paidSteps * BASE_ACTION_AP;
     return {
         position: movementTarget(duel, "advance", steps),
         steps: paidSteps,
@@ -199,13 +198,9 @@ export function actionCost(duel: Duel, action: DuelAction): number {
         )!;
         return cardDefinition(card.definitionId).ap ?? 0;
     }
-    if (action.type === "equipment")
-        return equipmentCost(player, action.instanceId);
+    if (action.type === "equipment") return BASE_ACTION_AP;
     const movement = movementPlan(duel, action);
-    if (movement)
-        return movement.steps
-            ? movement.ap
-            : duel.players[duel.active].movementSteps + 1;
+    if (movement) return movement.steps ? movement.ap : BASE_ACTION_AP;
     if (
         action.type === "end" ||
         action.type === "discard" ||
@@ -221,32 +216,10 @@ export function actionCost(duel: Duel, action: DuelAction): number {
         const definition = cardDefinition(card.definitionId);
         if (definition.effect === "shield-slam") return shieldSlamPlan(duel).ap;
         return definition.effect === "attack" && !definition.placeholder
-            ? (definition.ap ?? 0) +
-                  (card.itemId === "pilum"
-                      ? 1
-                      : equipmentCost(
-                            player,
-                            card.itemId ??
-                                readyWeapon(player.combatant)?.itemId,
-                        ))
+            ? (definition.ap ?? 0) + BASE_ACTION_AP
             : (definition.ap ?? 0);
     }
-    if (action.type === "guard" && action.defense === "dodge")
-        return player.movementSteps + 1;
-    if (action.type === "guard")
-        return equipmentCost(
-            player,
-            action.source ?? defenseSource(player, action.defense),
-        );
-    return action.type === "attack"
-        ? equipmentCost(
-              player,
-              action.weaponId ?? readyWeapon(player.combatant)?.itemId,
-          )
-        : 1;
-}
-export function equipmentCost(player: Duelist, source?: string): number {
-    return (source ? (player.equipmentUses[source] ?? 0) : 0) + 1;
+    return BASE_ACTION_AP;
 }
 export function handSize(player: Duelist): number {
     return player.hand.filter((card) => card.definitionId !== "equipment")
@@ -853,10 +826,39 @@ function prepareAttack(
     return true;
 }
 
+function attackReachesTarget(
+    attack: PreparedAttack,
+    currentDistance: number,
+): boolean {
+    if (attack.weapon.firearm)
+        return (
+            currentDistance >= attack.weapon.firearm.minimumRange &&
+            currentDistance <= attack.weapon.firearm.maximumRange
+        );
+    if (attack.mode === "throw")
+        return (
+            currentDistance >= MIN_THROW_DISTANCE &&
+            !!attack.weapon.range &&
+            currentDistance <=
+                getCombatStats(attack.attacker).strength *
+                    attack.weapon.range.maxMultiplier
+        );
+    return attack.weapon.reach.includes(currentDistance);
+}
+
 function resolveIncoming(duel: Duel): void {
     const defender = duel.players[duel.active];
     const attacker = duel.players[(1 - duel.active) as Side];
+    const currentDistance = distance(duel);
     for (const attack of attacker.attacks) {
+        if (!attackReachesTarget(attack, currentDistance)) {
+            for (const defense of defender.defenses)
+                if (defense.attackId === attack.id) delete defense.attackId;
+            duel.log.push(
+                `${getFighter(attacker.fighterId).name}: ${attack.weapon.name} — цель вне досягаемости (дистанция ${currentDistance}), атака не попала.`,
+            );
+            continue;
+        }
         const usable = (entry: (typeof defender.defenses)[number]) =>
             suitableDefense(entry, attack) &&
             (entry.defense === "dodge" ||
@@ -883,7 +885,7 @@ function resolveIncoming(duel: Duel): void {
                 weapon: attack.weapon,
                 mode: attack.mode,
                 location: attack.location,
-                distance: attack.distance,
+                distance: currentDistance,
                 defense: prepared?.defense ?? null,
                 defenseBonus: 0,
                 defenseMinimum: item?.quality?.defenseMinimum,

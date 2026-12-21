@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { PREGENERATED_FIGHTERS } from "@wohex/domain-data/rps/characters";
-import { attackWeapon, getCombatStats } from "@wohex/domain-data/rps/combat";
+import { attackWeapon } from "@wohex/domain-data/rps/combat";
 import { getEquipmentItem } from "@wohex/domain-data/rps/equipment";
 import {
     cardDefinition,
@@ -9,67 +9,273 @@ import {
     equipmentDefense,
     heldEquipment,
 } from "../../src/cards";
-import {
-    distance,
-    fieldPosition,
-    getFighter,
-    drawableWeapons,
-    availability,
-} from "../../src/duel";
+import { availability, drawableWeapons } from "../../src/duel";
+import { equipmentContext, equipmentVerbs } from "../../src/equipment-actions";
 import {
     ITEM_LABELS,
     defenseLabel,
     weaponDamageLabel,
 } from "../../src/presentation";
 import {
+    applyRealtimeControl,
+    cancelRealtimeAttack,
     createRealtime,
-    advanceRealtime,
-    enqueue,
     editQueue,
+    enqueue,
     queueAvailability,
     queuedCost,
     realtimeCard,
-    waitingReason,
-    applyRealtimeControl,
     SEGMENT_MS,
     type DrawInterval,
     type RealtimeBattle,
-    type QueuedAction,
+    type RealtimeControl,
 } from "../../src/realtime";
-import type { DuelAction, HandCard, Side } from "../../src/types";
-import { PILUM_SHIELD_COOLDOWN } from "../../src/types";
-import { equipmentContext, equipmentVerbs } from "../../src/equipment-actions";
+import { advanceSoloRealtime, planOpponent } from "../../src/realtime-opponent";
+import {
+    availableStackCard,
+    realtimeHandStacks,
+    type HandStack,
+} from "../../src/realtime-hand";
+import type { DuelAction, HandCard } from "../../src/types";
+import Battlefield from "./battlefield";
+import { ActionGlyph } from "./action-glyph";
+import { realtimeActionCue } from "../../src/realtime-presentation";
+import "./realtime.css";
+import "./battlefield.css";
 
-function title(card: HandCard): string {
+const HAND_PAGE_SIZE = 6;
+
+function cardTitle(card: HandCard): string {
     return card.itemId
         ? (ITEM_LABELS[card.itemId] ?? getEquipmentItem(card.itemId).name)
         : cardDefinition(card.definitionId).name;
 }
-function actionTitle(
-    battle: RealtimeBattle,
-    side: Side,
-    entry: QueuedAction,
-): string {
-    const action = entry.action;
-    if (action.type === "move")
-        return action.direction === "advance" ? "Подойти" : "Отойти";
-    if (action.type === "guard")
-        return action.defense === "dodge"
-            ? "Уклонение"
-            : `${action.defense === "block" ? "Блок" : "Парирование"}: ${ITEM_LABELS[action.source ?? ""] ?? action.source}`;
-    if (action.type === "attack")
-        return `Атака: ${ITEM_LABELS[action.weaponId ?? ""] ?? action.weaponId}`;
-    if ("instanceId" in action) {
-        const player = battle.duel.players[side];
-        const card = [...player.hand, ...player.deck].find(
-            (card) => card.instanceId === action.instanceId,
-        );
-        return card
-            ? `${action.type === "take-weapon" ? "Взять: " : ""}${title(card)}`
-            : action.type;
-    }
-    return action.type;
+
+interface ActionButtonProps {
+    battle: RealtimeBattle;
+    action: DuelAction;
+    label: string;
+    schedule: (action: DuelAction) => void;
 }
+function ActionButton({ battle, action, label, schedule }: ActionButtonProps) {
+    const status = queueAvailability(battle, 0, action);
+    const cost = queuedCost(battle, 0, action);
+    const waiting = status.allowed && cost > battle.duel.players[0].ap;
+    return (
+        <div className="solo-action">
+            <button
+                disabled={!status.allowed}
+                title={
+                    status.reason ??
+                    (waiting ? "Встанет в очередь до восстановления ОД" : label)
+                }
+                onClick={() => schedule(action)}
+            >
+                <ActionGlyph pose={realtimeActionCue(battle, 0, action).pose} />
+                <span>{label}</span>
+                <b>{cost} ОД</b>
+            </button>
+            {(!status.allowed || waiting) && (
+                <small>{status.reason ?? "Ожидание ОД"}</small>
+            )}
+        </div>
+    );
+}
+
+interface HandCardProps {
+    battle: RealtimeBattle;
+    stack: HandStack;
+    schedule: (action: DuelAction) => void;
+}
+function PlayerCard({ battle, stack, schedule }: HandCardProps) {
+    const card = availableStackCard(battle, stack);
+    const [choosing, setChoosing] = useState(false);
+    const player = battle.duel.players[0];
+    const status = realtimeCard(battle, 0, card);
+    const item = card.itemId ? getEquipmentItem(card.itemId) : null;
+    const weapon =
+        item &&
+        (item.kind === "weapon" || (item.kind === "shield" && item.bash))
+            ? attackWeapon(item)
+            : null;
+    const held = heldEquipment(player.combatant).find(
+        (entry) => entry.itemId === card.itemId,
+    );
+    const defense = held ? equipmentDefense(held) : null;
+    const firearm = equipmentContext(player, card.instanceId);
+    const definition =
+        card.definitionId !== "equipment"
+            ? cardDefinition(card.definitionId)
+            : null;
+    const button = (action: DuelAction, label: string) => (
+        <ActionButton
+            key={label}
+            battle={battle}
+            action={action}
+            label={label}
+            schedule={schedule}
+        />
+    );
+    return (
+        <article
+            className={`solo-card ${item ? "solo-equipment" : "solo-stratagem"} ${!status.allowed ? "solo-unavailable" : ""}`}
+        >
+            {stack.cards.length > 1 && (
+                <b
+                    className="solo-stack-count"
+                    title={`Доступно ${stack.cards.filter((copy) => realtimeCard(battle, 0, copy).allowed).length} из ${stack.cards.length}`}
+                    aria-label={`Копий в руке: ${stack.cards.length}`}
+                >
+                    ×{stack.cards.length}
+                </b>
+            )}
+            <small>
+                {item ? "ЭКИПИРОВКА" : "СТРАТАГЕМА"}
+                {definition && definition.fp > 0
+                    ? ` · ${definition.fp} FP`
+                    : ""}
+            </small>
+            <h3
+                title={
+                    definition?.description ??
+                    (defense
+                        ? defenseLabel(player.combatant, defense, card.itemId)
+                        : undefined)
+                }
+            >
+                <ActionGlyph
+                    pose={
+                        item?.kind === "shield"
+                            ? "shield-block"
+                            : weapon
+                              ? "sword-attack"
+                              : realtimeActionCue(battle, 0, {
+                                    type: "card",
+                                    instanceId: card.instanceId,
+                                }).pose
+                    }
+                />
+                <span>{cardTitle(card)}</span>
+            </h3>
+            {weapon && (
+                <p className="solo-card-value">
+                    {weaponDamageLabel(
+                        player.combatant,
+                        weapon,
+                        defaultAttack(weapon),
+                    )}
+                </p>
+            )}
+            {defense && (
+                <p>
+                    {defenseLabel(player.combatant, defense, card.itemId)} ·{" "}
+                    {defense === "block" ? "блок" : "парирование"}
+                </p>
+            )}
+            {definition && (
+                <p
+                    className="solo-card-description"
+                    title={definition.description}
+                >
+                    {definition.description}
+                </p>
+            )}
+            {item?.tags.includes("heavy") && (
+                <p>Тяжёлое · не парируется · восстановление 10 с</p>
+            )}
+            {firearm && (
+                <p>
+                    {card.loaded ? "Заряжено" : "Разряжено"}
+                    {card.aimed ? " · прицелено" : ""}
+                </p>
+            )}
+            <div className="solo-card-actions">
+                {!status.allowed ? (
+                    <p className="solo-card-status">{status.reason}</p>
+                ) : definition?.effect === "replace" ? (
+                    <>
+                        <button
+                            disabled={
+                                !player.deck.length ||
+                                battle.duel.winner !== null
+                            }
+                            onClick={() => setChoosing(!choosing)}
+                        >
+                            {choosing
+                                ? "Закрыть выбор"
+                                : "Выбрать из верхних 4"}
+                        </button>
+                        {choosing && (
+                            <div className="solo-choices">
+                                {player.deck.slice(0, 4).map((choice) => (
+                                    <ActionButton
+                                        key={choice.instanceId}
+                                        battle={battle}
+                                        action={{
+                                            type: "card",
+                                            instanceId: card.instanceId,
+                                            choiceId: choice.instanceId,
+                                        }}
+                                        label={cardTitle(choice)}
+                                        schedule={schedule}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                    </>
+                ) : firearm ? (
+                    equipmentVerbs(firearm.entry).map((verb) =>
+                        button(
+                            {
+                                type: "equipment",
+                                instanceId: card.instanceId,
+                                verb,
+                            },
+                            {
+                                fire: "Выстрел",
+                                aim: "Прицелиться",
+                                bayonet: "Штык",
+                            }[verb],
+                        ),
+                    )
+                ) : (
+                    <>
+                        {weapon &&
+                            card.definitionId === "equipment" &&
+                            button(
+                                {
+                                    type: "attack",
+                                    mode: defaultAttack(weapon),
+                                    weaponId: card.itemId,
+                                    instanceId: card.instanceId,
+                                },
+                                "Атаковать",
+                            )}
+                        {defense &&
+                            card.definitionId === "equipment" &&
+                            button(
+                                {
+                                    type: "guard",
+                                    defense,
+                                    source: card.itemId,
+                                    instanceId: card.instanceId,
+                                },
+                                defense === "block"
+                                    ? "Подготовить блок"
+                                    : "Парировать",
+                            )}
+                        {definition &&
+                            button(
+                                { type: "card", instanceId: card.instanceId },
+                                "Сыграть",
+                            )}
+                    </>
+                )}
+            </div>
+        </article>
+    );
+}
+
 export default function RealtimePage() {
     const [fighters, setFighters] = useState<[string, string]>([
         "fighter-01",
@@ -78,18 +284,21 @@ export default function RealtimePage() {
     const [drawInterval, setDrawInterval] = useState<DrawInterval>(20);
     const [seed, setSeed] = useState(43117);
     const [battle, setBattle] = useState<RealtimeBattle | null>(null);
+    const [paused, setPaused] = useState(false);
+    const [handPage, setHandPage] = useState(0);
     const [error, setError] = useState<string | null>(null);
-    const [flipped, setFlipped] = useState<Record<string, boolean>>({});
-    const [replacement, setReplacement] = useState<string | null>(null);
     const start = useRef(0);
-    const playing = battle !== null;
+    const resumeElapsed = useRef(0);
+    resumeElapsed.current = battle?.elapsed ?? 0;
+    const running = battle !== null && battle.duel.winner === null && !paused;
     useEffect(() => {
-        if (!playing) return;
+        if (!running) return;
+        start.current = performance.now() - resumeElapsed.current;
         const interval = setInterval(
             () =>
                 setBattle((previous) =>
                     previous
-                        ? advanceRealtime(
+                        ? advanceSoloRealtime(
                               previous,
                               performance.now() - start.current,
                           )
@@ -98,53 +307,95 @@ export default function RealtimePage() {
             100,
         );
         return () => clearInterval(interval);
-    }, [playing]);
-    const schedule = (side: Side, action: DuelAction) => {
+    }, [running]);
+    const update = (operation: (current: RealtimeBattle) => RealtimeBattle) => {
         if (!battle) return;
         try {
-            setBattle(enqueue(battle, side, action));
+            setBattle(operation(battle));
             setError(null);
-            setReplacement(null);
         } catch (failure) {
             setError(
                 failure instanceof Error ? failure.message : String(failure),
             );
         }
     };
-    const queueButton = (side: Side, action: DuelAction, label: string) => {
-        if (!battle) return null;
-        const status = queueAvailability(battle, side, action);
-        return (
-            <button
-                disabled={!status.allowed}
-                title={status.reason}
-                onClick={() => schedule(side, action)}
-            >
-                {label} · {queuedCost(battle, side, action)} ОД
-            </button>
-        );
+    const schedule = (action: DuelAction) =>
+        update((current) => enqueue(current, 0, action));
+    const control = (action: RealtimeControl) =>
+        update((current) => applyRealtimeControl(current, 0, action));
+    const begin = () => {
+        try {
+            setBattle(
+                planOpponent(
+                    createRealtime(
+                        { fighterIds: fighters, positions: [2, 2], seed },
+                        drawInterval,
+                    ),
+                ),
+            );
+            setPaused(false);
+            setHandPage(0);
+            setError(null);
+        } catch (failure) {
+            setError(
+                failure instanceof Error ? failure.message : String(failure),
+            );
+        }
     };
+    const player = battle?.duel.players[0];
+    const enemy = battle?.duel.players[1];
+    const finished = battle !== null && battle.duel.winner !== null;
+    const handStacks = realtimeHandStacks(player?.hand ?? []);
+    const handPages = Math.max(
+        1,
+        Math.ceil(handStacks.length / HAND_PAGE_SIZE),
+    );
+    const visibleHandPage = Math.min(handPage, handPages - 1);
     return (
-        <main className="app-shell rt-shell">
-            <header className="site-header">
+        <main className="app-shell solo-shell">
+            <header className="solo-header">
                 <a className="brand" href="/">
-                    HEX · пошаговый стенд
+                    WORLD OF HEX
                 </a>
-                <strong>REALTIME · соседний стенд</strong>
+                <span>Карточная дуэль · realtime</span>
             </header>
-            {error && <p role="alert">{error}</p>}
-            {!battle ? (
-                <section className="intro">
+            {error && (
+                <p className="solo-error" role="alert">
+                    {error}
+                </p>
+            )}
+            {!battle || !player || !enemy ? (
+                <section className="solo-setup">
                     <div>
-                        <h1>Непрерывная дуэль</h1>
+                        <small>ОДИН БОЕЦ. ВАШИ РЕШЕНИЯ.</small>
+                        <h1>
+                            Дуэль без
+                            <br />
+                            смены сторон
+                        </h1>
                         <p>
-                            Очереди обеих сторон работают одновременно. Отрезок
-                            10 секунд: +2 ОД и сброс стоимости активаций.
-                            Тяжёлое: восстановление 10 секунд.
+                            Вы управляете своим бойцом. Противник играет сам:
+                            сближается, атакует и защищается по тем же правилам.
                         </p>
+                        <div className="solo-howto">
+                            <b>Карта → очередь → действие</b>
+                            <p>
+                                Действия исполняются раз в секунду. Через каждые
+                                10 секунд разрешаются подготовленные атаки и
+                                восстанавливаются 2 ОД. Подготовьте защиту до
+                                удара.
+                            </p>
+                            <p>
+                                Пауза позволяет спокойно разобрать карты и
+                                составить очередь.
+                            </p>
+                        </div>
+                    </div>
+                    <div className="solo-setup-form">
+                        <h2>Выберите соперников</h2>
                         {([0, 1] as const).map((side) => (
                             <label key={side}>
-                                Боец {side + 1}{" "}
+                                {side === 0 ? "Ваш боец" : "Противник · бот"}
                                 <select
                                     value={fighters[side]}
                                     onChange={(event) =>
@@ -165,6 +416,10 @@ export default function RealtimePage() {
                                         <option
                                             key={fighter.id}
                                             value={fighter.id}
+                                            disabled={
+                                                fighter.id ===
+                                                fighters[1 - side]
+                                            }
                                         >
                                             {fighter.name} · {fighter.lens.name}
                                         </option>
@@ -172,743 +427,366 @@ export default function RealtimePage() {
                                 </select>
                             </label>
                         ))}
-                        <label>
-                            Добор{" "}
-                            <select
-                                value={drawInterval}
-                                onChange={(event) =>
-                                    setDrawInterval(
-                                        Number(
-                                            event.target.value,
-                                        ) as DrawInterval,
-                                    )
-                                }
-                            >
-                                {[10, 20, 30].map((seconds) => (
-                                    <option key={seconds} value={seconds}>
-                                        {seconds} секунд
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        <label>
-                            Seed{" "}
-                            <input
-                                type="number"
-                                value={seed}
-                                onChange={(event) =>
-                                    setSeed(Number(event.target.value))
-                                }
-                            />
-                        </label>
+                        <details>
+                            <summary>Настройки боя</summary>
+                            <label>
+                                Добор карты
+                                <select
+                                    value={drawInterval}
+                                    onChange={(event) =>
+                                        setDrawInterval(
+                                            Number(
+                                                event.target.value,
+                                            ) as DrawInterval,
+                                        )
+                                    }
+                                >
+                                    {[10, 20, 30].map((seconds) => (
+                                        <option key={seconds} value={seconds}>
+                                            Каждые {seconds} секунд
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                            <label>
+                                Seed
+                                <input
+                                    type="number"
+                                    value={seed}
+                                    onChange={(event) =>
+                                        setSeed(Number(event.target.value))
+                                    }
+                                />
+                            </label>
+                        </details>
                         <button
+                            className="solo-primary"
                             disabled={fighters[0] === fighters[1]}
-                            onClick={() => {
-                                const next = createRealtime(
-                                    {
-                                        fighterIds: fighters,
-                                        positions: [2, 2],
-                                        seed,
-                                    },
-                                    drawInterval,
-                                );
-                                start.current = performance.now();
-                                setBattle(next);
-                                setError(null);
-                            }}
+                            onClick={begin}
                         >
-                            Начать бой
+                            Начать дуэль
                         </button>
+                        <small>
+                            Бот использует свои карты и ОД. Управлять им не
+                            нужно.
+                        </small>
                     </div>
                 </section>
             ) : (
                 <>
-                    <div className="rt-clock">
-                        <strong>
-                            {(battle.elapsed / 1000).toFixed(1)} с · отрезок{" "}
-                            {battle.duel.turn}
-                        </strong>
+                    <div className="solo-clock">
+                        <div>
+                            <small>
+                                {finished
+                                    ? "БОЙ ЗАВЕРШЁН"
+                                    : paused
+                                      ? "ПАУЗА · МОЖНО ПЛАНИРОВАТЬ"
+                                      : "ДО РАЗРЕШЕНИЯ АТАК И +2 ОД"}
+                            </small>
+                            <strong>
+                                {finished
+                                    ? battle.duel.winner === 0
+                                        ? "Вы победили"
+                                        : "Вы проиграли"
+                                    : `${Math.ceil((battle.nextSegment - battle.elapsed) / 1000)} с`}
+                            </strong>
+                        </div>
+                        <progress
+                            aria-label="До разрешения атак"
+                            max={SEGMENT_MS}
+                            value={
+                                SEGMENT_MS -
+                                (battle.nextSegment - battle.elapsed)
+                            }
+                        />
                         <span>
-                            До разрешения угроз и +2 ОД:{" "}
-                            {Math.ceil(
-                                (battle.nextSegment - battle.elapsed) / 1000,
-                            )}{" "}
-                            с
-                        </span>
-                        <span>
-                            До добора:{" "}
+                            Добор через{" "}
                             {Math.ceil(
                                 (battle.nextDraw - battle.elapsed) / 1000,
                             )}{" "}
                             с
                         </span>
-                        <button onClick={() => setBattle(null)}>
-                            К настройкам
+                        {!finished && (
+                            <button onClick={() => setPaused(!paused)}>
+                                {paused ? "Продолжить" : "Пауза"}
+                            </button>
+                        )}
+                        <button
+                            onClick={() => {
+                                setBattle(null);
+                                setError(null);
+                            }}
+                        >
+                            Новый бой
                         </button>
                     </div>
-                    {battle.duel.winner !== null && (
-                        <h2>
-                            Победил{" "}
-                            {
-                                getFighter(
-                                    battle.duel.players[battle.duel.winner]
-                                        .fighterId,
-                                ).name
-                            }
-                        </h2>
-                    )}
-                    <section className="rt-field">
-                        <strong>Дистанция {distance(battle.duel)}</strong>
-                        <div>
-                            {Array.from({ length: 10 }, (_, index) => (
-                                <span key={index}>
-                                    {index + 1}
-                                    {battle.duel.players.map((player, side) =>
-                                        fieldPosition(player, side as Side) ===
-                                        index ? (
-                                            <b key={side}>
-                                                {
-                                                    getFighter(player.fighterId)
-                                                        .name
-                                                }
-                                            </b>
-                                        ) : null,
-                                    )}
-                                </span>
-                            ))}
-                        </div>
-                    </section>
-                    <div className="rt-sides">
-                        {([0, 1] as const).map((side) => {
-                            const player = battle.duel.players[side];
-                            const enemy =
-                                battle.duel.players[(1 - side) as Side];
-                            const stats = getCombatStats(player.combatant);
-                            return (
-                                <section
-                                    className={`rt-side side-${side}`}
-                                    key={side}
-                                >
-                                    <h2>{getFighter(player.fighterId).name}</h2>
+                    <Battlefield
+                        battle={battle}
+                        paused={paused}
+                        onCancelQueued={(id) =>
+                            update((current) => editQueue(current, 0, id, 0))
+                        }
+                        onCancelAttack={(id) =>
+                            update((current) =>
+                                cancelRealtimeAttack(current, 0, id),
+                            )
+                        }
+                        onReleaseDefense={(id) =>
+                            control({ type: "release-defense", defenseId: id })
+                        }
+                        defenseControls={
+                            <section className="solo-panel">
+                                <h2>
+                                    Ваша защита{" "}
+                                    <small>{player.defenses.length}</small>
+                                </h2>
+                                {!player.defenses.length && (
                                     <p>
-                                        HP {player.combatant.state.hp}/
-                                        {player.combatant.maxHP} · FP{" "}
-                                        {player.combatant.state.fp}/
-                                        {player.combatant.maxFP} ·{" "}
-                                        <strong>ОД {player.ap}</strong> · броня{" "}
-                                        {player.armor.current}/
-                                        {player.armor.maximum}
+                                        Защита не подготовлена. Блок,
+                                        парирование и уклонение добавляются в
+                                        очередь.
                                     </p>
-                                    <div className="battle-actions">
-                                        {queueButton(
-                                            side,
-                                            {
-                                                type: "move",
-                                                direction: "advance",
-                                            },
-                                            "Подойти",
-                                        )}
-                                        {queueButton(
-                                            side,
-                                            {
-                                                type: "move",
-                                                direction: "retreat",
-                                            },
-                                            "Отойти",
-                                        )}
-                                        {queueButton(
-                                            side,
-                                            { type: "guard", defense: "dodge" },
-                                            `Уклонение (${defenseLabel(player.combatant, "dodge")})`,
-                                        )}
-                                        {player.combatant.state.prone &&
-                                            queueButton(
-                                                side,
-                                                { type: "stand" },
-                                                "Встать",
-                                            )}
-                                    </div>
-                                    <p>
-                                        Движение {player.movementAP}/
-                                        {stats.move} · добор каждые{" "}
-                                        {battle.drawInterval} с
-                                    </p>
-                                    <h3>
-                                        Входящие угрозы · разрешение через{" "}
-                                        {Math.ceil(
-                                            (battle.nextSegment -
-                                                battle.elapsed) /
-                                                1000,
-                                        )}{" "}
-                                        с
-                                    </h3>
-                                    {enemy.attacks.map((attack) => (
-                                        <p key={attack.id}>
-                                            {ITEM_LABELS[attack.weapon.id] ??
-                                                attack.weapon.name}{" "}
-                                            ·{" "}
-                                            {weaponDamageLabel(
-                                                attack.attacker,
-                                                attack.weapon,
-                                                attack.mode,
-                                                attack.maximum,
-                                            )}
-                                            {attack.weapon.tags.includes(
-                                                "heavy",
-                                            ) && " · не парируется"}
-                                        </p>
-                                    ))}
-                                    {!enemy.attacks.length && (
-                                        <p className="muted">Угроз пока нет.</p>
-                                    )}
-                                    <h3>Подготовленные защиты</h3>
-                                    {player.defenses.map((defense) => (
-                                        <div key={defense.id}>
+                                )}
+                                {player.defenses.map((defense) => (
+                                    <div
+                                        className="solo-defense"
+                                        key={defense.id}
+                                    >
+                                        <b>
                                             {defense.defense === "dodge"
                                                 ? "Уклонение"
                                                 : (ITEM_LABELS[
                                                       defense.source
-                                                  ] ?? defense.source)}{" "}
-                                            ·{" "}
+                                                  ] ?? defense.source)}
+                                            {defense.maximum
+                                                ? " · максимум"
+                                                : ""}
+                                        </b>
+                                        <span>
                                             {defenseLabel(
                                                 player.combatant,
                                                 defense.defense,
                                                 defense.source,
-                                            )}{" "}
-                                            {defense.maximum && "· максимум"}{" "}
-                                            <button
-                                                onClick={() => {
-                                                    setBattle(
-                                                        applyRealtimeControl(
-                                                            battle,
-                                                            side,
+                                            )}
+                                        </span>
+                                        <select
+                                            aria-label="Назначение защиты"
+                                            value={defense.attackId ?? ""}
+                                            disabled={
+                                                finished ||
+                                                !availability(
+                                                    {
+                                                        ...battle.duel,
+                                                        active: 0,
+                                                    },
+                                                    {
+                                                        type: "assign-defense",
+                                                        defenseId: defense.id,
+                                                    },
+                                                ).allowed
+                                            }
+                                            onChange={(event) =>
+                                                control({
+                                                    type: "assign-defense",
+                                                    defenseId: defense.id,
+                                                    attackId:
+                                                        event.target.value ||
+                                                        undefined,
+                                                })
+                                            }
+                                        >
+                                            <option value="">
+                                                Следующая подходящая атака
+                                            </option>
+                                            {enemy.attacks.map((attack) => (
+                                                <option
+                                                    key={attack.id}
+                                                    value={attack.id}
+                                                    disabled={
+                                                        !availability(
                                                             {
-                                                                type: "release-defense",
-                                                                defenseId:
-                                                                    defense.id,
+                                                                ...battle.duel,
+                                                                active: 0,
                                                             },
-                                                        ),
-                                                    );
-                                                }}
-                                            >
-                                                Освободить
-                                            </button>
-                                            <select
-                                                aria-label="Назначение защиты"
-                                                value={defense.attackId ?? ""}
-                                                disabled={
-                                                    !availability(
-                                                        {
-                                                            ...battle.duel,
-                                                            active: side,
-                                                        },
-                                                        {
-                                                            type: "assign-defense",
-                                                            defenseId:
-                                                                defense.id,
-                                                        },
-                                                    ).allowed
-                                                }
-                                                onChange={(event) =>
-                                                    setBattle(
-                                                        applyRealtimeControl(
-                                                            battle,
-                                                            side,
                                                             {
                                                                 type: "assign-defense",
                                                                 defenseId:
                                                                     defense.id,
                                                                 attackId:
-                                                                    event.target
-                                                                        .value ||
-                                                                    undefined,
+                                                                    attack.id,
                                                             },
-                                                        ),
-                                                    )
-                                                }
-                                            >
-                                                <option value="">
-                                                    Следующая подходящая атака
-                                                </option>
-                                                {enemy.attacks.map((attack) => (
-                                                    <option
-                                                        key={attack.id}
-                                                        value={attack.id}
-                                                        disabled={
-                                                            !availability(
-                                                                {
-                                                                    ...battle.duel,
-                                                                    active: side,
-                                                                },
-                                                                {
-                                                                    type: "assign-defense",
-                                                                    defenseId:
-                                                                        defense.id,
-                                                                    attackId:
-                                                                        attack.id,
-                                                                },
-                                                            ).allowed
-                                                        }
-                                                    >
-                                                        {ITEM_LABELS[
-                                                            attack.weapon.id
-                                                        ] ?? attack.weapon.name}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                    ))}
-                                    <h3>
-                                        Очередь · {battle.queues[side].length}
-                                    </h3>
-                                    <div
-                                        className="rt-queue"
-                                        onDragOver={(event) =>
-                                            event.preventDefault()
-                                        }
-                                        onDrop={(event) => {
-                                            const value =
-                                                event.dataTransfer.getData(
-                                                    "application/hex-action",
-                                                );
-                                            if (value) {
-                                                const payload = JSON.parse(
-                                                    value,
-                                                ) as DragAction;
-                                                if (payload.side === side)
-                                                    schedule(
-                                                        side,
-                                                        payload.action,
-                                                    );
-                                            }
-                                        }}
-                                    >
-                                        {battle.queues[side].map(
-                                            (entry, index) => (
-                                                <article key={entry.id}>
-                                                    <b>
-                                                        {index + 1}.{" "}
-                                                        {actionTitle(
-                                                            battle,
-                                                            side,
-                                                            entry,
-                                                        )}
-                                                    </b>
-                                                    <small>
-                                                        {queuedCost(
-                                                            battle,
-                                                            side,
-                                                            entry.action,
-                                                        )}{" "}
-                                                        ОД
-                                                    </small>
-                                                    <button
-                                                        disabled={index === 0}
-                                                        onClick={() =>
-                                                            setBattle(
-                                                                editQueue(
-                                                                    battle,
-                                                                    side,
-                                                                    entry.id,
-                                                                    -1,
-                                                                ),
-                                                            )
-                                                        }
-                                                    >
-                                                        ↑
-                                                    </button>
-                                                    <button
-                                                        disabled={
-                                                            index ===
-                                                            battle.queues[side]
-                                                                .length -
-                                                                1
-                                                        }
-                                                        onClick={() =>
-                                                            setBattle(
-                                                                editQueue(
-                                                                    battle,
-                                                                    side,
-                                                                    entry.id,
-                                                                    1,
-                                                                ),
-                                                            )
-                                                        }
-                                                    >
-                                                        ↓
-                                                    </button>
-                                                    <button
-                                                        onClick={() =>
-                                                            setBattle(
-                                                                editQueue(
-                                                                    battle,
-                                                                    side,
-                                                                    entry.id,
-                                                                    0,
-                                                                ),
-                                                            )
-                                                        }
-                                                    >
-                                                        Отменить
-                                                    </button>
-                                                </article>
-                                            ),
-                                        )}
-                                        {!battle.queues[side].length && (
-                                            <p>
-                                                Назначьте действие кнопкой или
-                                                перетащите карту сюда.
-                                            </p>
-                                        )}
-                                    </div>
-                                    <p className="muted">
-                                        {waitingReason(battle, side) ??
-                                            "Одна активация в секунду; очередь исполняется по порядку."}
-                                    </p>
-                                    <h3>Рука · {player.hand.length} карт</h3>
-                                    <div className="rt-hand">
-                                        {player.hand.map((card) => {
-                                            const status = realtimeCard(
-                                                battle,
-                                                side,
-                                                card,
-                                            );
-                                            const item = card.itemId
-                                                ? getEquipmentItem(card.itemId)
-                                                : null;
-                                            const entry = heldEquipment(
-                                                player.combatant,
-                                            ).find(
-                                                (entry) =>
-                                                    entry.itemId ===
-                                                    card.itemId,
-                                            );
-                                            const weapon =
-                                                item?.kind === "weapon" ||
-                                                (item?.kind === "shield" &&
-                                                    item.bash)
-                                                    ? attackWeapon(item)
-                                                    : null;
-                                            const defense = entry
-                                                ? equipmentDefense(entry)
-                                                : null;
-                                            const back =
-                                                defense &&
-                                                (flipped[card.instanceId] ??
-                                                    item?.kind === "shield");
-                                            let action: DuelAction;
-                                            if (
-                                                card.definitionId ===
-                                                "equipment"
-                                            )
-                                                action = back
-                                                    ? {
-                                                          type: "guard",
-                                                          defense: defense!,
-                                                          source: card.itemId,
-                                                          instanceId:
-                                                              card.instanceId,
-                                                      }
-                                                    : {
-                                                          type: "attack",
-                                                          mode: defaultAttack(
-                                                              weapon!,
-                                                          ),
-                                                          weaponId: card.itemId,
-                                                          instanceId:
-                                                              card.instanceId,
-                                                      };
-                                            else
-                                                action = {
-                                                    type: "card",
-                                                    instanceId: card.instanceId,
-                                                };
-                                            const evaluate =
-                                                card.definitionId ===
-                                                "evaluate";
-                                            const firearm = equipmentContext(
-                                                player,
-                                                card.instanceId,
-                                            );
-                                            if (firearm)
-                                                action = {
-                                                    type: "equipment",
-                                                    instanceId: card.instanceId,
-                                                    verb: "fire",
-                                                };
-                                            const allowed = evaluate
-                                                ? status.allowed &&
-                                                  player.deck.length > 0
-                                                : status.allowed &&
-                                                  queueAvailability(
-                                                      battle,
-                                                      side,
-                                                      action,
-                                                  ).allowed;
-                                            return (
-                                                <article
-                                                    className={`playing-card ${card.receivedTurn === battle.duel.turn ? "received-this-turn" : ""}`}
-                                                    key={card.instanceId}
-                                                    draggable={
-                                                        allowed && !evaluate
-                                                    }
-                                                    onDragStart={(event) =>
-                                                        event.dataTransfer.setData(
-                                                            "application/hex-action",
-                                                            JSON.stringify({
-                                                                side,
-                                                                action,
-                                                            }),
-                                                        )
+                                                        ).allowed
                                                     }
                                                 >
-                                                    <small>
-                                                        {card.itemId
-                                                            ? "ЭКИПИРОВКА"
-                                                            : "СТРАТАГЕМА"}
-                                                    </small>
-                                                    <h3>{title(card)}</h3>
-                                                    {card.itemId ===
-                                                        "pilum" && (
-                                                        <small>
-                                                            После блока карта
-                                                            щита недоступна{" "}
-                                                            {(PILUM_SHIELD_COOLDOWN *
-                                                                SEGMENT_MS) /
-                                                                1000}{" "}
-                                                            с. Блок действует в
-                                                            полную силу.
-                                                        </small>
-                                                    )}
-                                                    {weapon && !back && (
-                                                        <b>
-                                                            {weaponDamageLabel(
-                                                                player.combatant,
-                                                                weapon,
-                                                                card.definitionId ===
-                                                                    "throw"
-                                                                    ? "throw"
-                                                                    : defaultAttack(
-                                                                          weapon,
-                                                                      ),
-                                                            )}
-                                                        </b>
-                                                    )}
-                                                    {back && (
-                                                        <b>
-                                                            {defenseLabel(
-                                                                player.combatant,
-                                                                defense!,
-                                                                card.itemId,
-                                                            )}
-                                                        </b>
-                                                    )}
-                                                    {item?.tags.includes(
-                                                        "heavy",
-                                                    ) && (
-                                                        <small>
-                                                            Тяжёлое · не
-                                                            парируется ·
-                                                            восстановление 10 с
-                                                            после атаки
-                                                        </small>
-                                                    )}
-                                                    {!card.itemId && (
-                                                        <p>
-                                                            {cardDefinition(
-                                                                card.definitionId,
-                                                            ).description.replace(
-                                                                "до следующего собственного хода",
-                                                                "до следующего 10-секундного отрезка",
-                                                            )}
-                                                        </p>
-                                                    )}
-                                                    {!status.allowed && (
-                                                        <small>
-                                                            {status.reason}
-                                                        </small>
-                                                    )}
-                                                    {evaluate ? (
-                                                        <>
-                                                            <button
-                                                                disabled={
-                                                                    !allowed
-                                                                }
-                                                                onClick={() =>
-                                                                    setReplacement(
-                                                                        replacement ===
-                                                                            card.instanceId
-                                                                            ? null
-                                                                            : card.instanceId,
-                                                                    )
-                                                                }
-                                                            >
-                                                                Выбрать из
-                                                                верхних 4
-                                                            </button>
-                                                            {replacement ===
-                                                                card.instanceId &&
-                                                                player.deck
-                                                                    .slice(0, 4)
-                                                                    .map(
-                                                                        (
-                                                                            choice,
-                                                                        ) => (
-                                                                            <button
-                                                                                key={
-                                                                                    choice.instanceId
-                                                                                }
-                                                                                onClick={() =>
-                                                                                    schedule(
-                                                                                        side,
-                                                                                        {
-                                                                                            type: "card",
-                                                                                            instanceId:
-                                                                                                card.instanceId,
-                                                                                            choiceId:
-                                                                                                choice.instanceId,
-                                                                                        },
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                {title(
-                                                                                    choice,
-                                                                                )}
-                                                                            </button>
-                                                                        ),
-                                                                    )}
-                                                        </>
-                                                    ) : firearm ? (
-                                                        <>
-                                                            <small>
-                                                                {card.loaded
-                                                                    ? "ЗАРЯЖЕНО"
-                                                                    : "РАЗРЯЖЕНО"}
-                                                                {card.aimed &&
-                                                                    " · Прицелено"}
-                                                            </small>
-                                                            {equipmentVerbs(
-                                                                firearm.entry,
-                                                            ).map((verb) => (
-                                                                <span
-                                                                    key={verb}
-                                                                >
-                                                                    {queueButton(
-                                                                        side,
-                                                                        {
-                                                                            type: "equipment",
-                                                                            instanceId:
-                                                                                card.instanceId,
-                                                                            verb,
-                                                                        },
-                                                                        {
-                                                                            aim: "Прицелиться",
-                                                                            fire: "Выстрелить",
-                                                                            bayonet:
-                                                                                "Штык",
-                                                                        }[verb],
-                                                                    )}
-                                                                </span>
-                                                            ))}
-                                                        </>
-                                                    ) : (
-                                                        <button
-                                                            disabled={!allowed}
-                                                            title={
-                                                                queueAvailability(
-                                                                    battle,
-                                                                    side,
-                                                                    action,
-                                                                ).reason
-                                                            }
-                                                            onClick={() =>
-                                                                schedule(
-                                                                    side,
-                                                                    action,
-                                                                )
-                                                            }
-                                                        >
-                                                            В очередь ·{" "}
-                                                            {queuedCost(
-                                                                battle,
-                                                                side,
-                                                                action,
-                                                            )}{" "}
-                                                            ОД
-                                                        </button>
-                                                    )}
-                                                    {weapon && defense && (
-                                                        <button
-                                                            onClick={() =>
-                                                                setFlipped(
-                                                                    (
-                                                                        previous,
-                                                                    ) => ({
-                                                                        ...previous,
-                                                                        [card.instanceId]:
-                                                                            !back,
-                                                                    }),
-                                                                )
-                                                            }
-                                                        >
-                                                            ↻{" "}
-                                                            {back
-                                                                ? "Атака"
-                                                                : "Защита"}
-                                                        </button>
-                                                    )}
-                                                </article>
-                                            );
-                                        })}
+                                                    {ITEM_LABELS[
+                                                        attack.weapon.id
+                                                    ] ??
+                                                        attack.weapon.name}{" "}
+                                                    · {attack.id}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <button
+                                            disabled={finished}
+                                            onClick={() =>
+                                                control({
+                                                    type: "release-defense",
+                                                    defenseId: defense.id,
+                                                })
+                                            }
+                                        >
+                                            Снять защиту
+                                        </button>
                                     </div>
-                                    <div className="battle-actions">
+                                ))}
+                            </section>
+                        }
+                    />
+                    <div className="solo-workspace">
+                        <section className="solo-player">
+                            <div className="solo-section-title">
+                                <h2>
+                                    Ваша рука{" "}
+                                    <small>{player.hand.length} карт</small>
+                                </h2>
+                                <span>
+                                    Колода {player.deck.length} · сброс{" "}
+                                    {player.discard.length} · израсходовано{" "}
+                                    {player.spent.length}
+                                </span>
+                                {handPages > 1 && (
+                                    <div className="solo-hand-pages">
+                                        <button
+                                            aria-label="Предыдущие карты"
+                                            disabled={visibleHandPage === 0}
+                                            onClick={() =>
+                                                setHandPage(visibleHandPage - 1)
+                                            }
+                                        >
+                                            ←
+                                        </button>
+                                        <small>
+                                            {visibleHandPage + 1} / {handPages}
+                                        </small>
+                                        <button
+                                            aria-label="Следующие карты"
+                                            disabled={
+                                                visibleHandPage ===
+                                                handPages - 1
+                                            }
+                                            onClick={() =>
+                                                setHandPage(visibleHandPage + 1)
+                                            }
+                                        >
+                                            →
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                            <p className="solo-hint">
+                                Нажмите действие на карте, чтобы добавить его в
+                                очередь. Оружием можно атаковать или защищаться.
+                            </p>
+                            <div className="solo-basic">
+                                {player.combatant.state.prone && (
+                                    <ActionButton
+                                        battle={battle}
+                                        action={{ type: "stand" }}
+                                        label="Встать"
+                                        schedule={schedule}
+                                    />
+                                )}
+                                <ActionButton
+                                    battle={battle}
+                                    action={{
+                                        type: "move",
+                                        direction: "advance",
+                                    }}
+                                    label="Подойти"
+                                    schedule={schedule}
+                                />
+                                <ActionButton
+                                    battle={battle}
+                                    action={{
+                                        type: "move",
+                                        direction: "retreat",
+                                    }}
+                                    label="Отойти"
+                                    schedule={schedule}
+                                />
+                                <ActionButton
+                                    battle={battle}
+                                    action={{ type: "guard", defense: "dodge" }}
+                                    label="Уклонение"
+                                    schedule={schedule}
+                                />
+                            </div>
+                            <div className="solo-hand">
+                                {handStacks
+                                    .slice(
+                                        visibleHandPage * HAND_PAGE_SIZE,
+                                        (visibleHandPage + 1) * HAND_PAGE_SIZE,
+                                    )
+                                    .map((stack) => (
+                                        <PlayerCard
+                                            key={stack.id}
+                                            battle={battle}
+                                            stack={stack}
+                                            schedule={schedule}
+                                        />
+                                    ))}
+                            </div>
+                            {!!drawableWeapons(player).length && (
+                                <details className="solo-reserve">
+                                    <summary>Взять оружие из колоды</summary>
+                                    <div className="solo-basic">
                                         {Array.from(
                                             new Set(
                                                 drawableWeapons(player).map(
                                                     (card) => card.itemId,
                                                 ),
                                             ),
-                                        ).map((itemId) =>
-                                            queueButton(
-                                                side,
-                                                {
-                                                    type: "take-weapon",
-                                                    instanceId: drawableWeapons(
-                                                        player,
-                                                    ).find(
-                                                        (card) =>
-                                                            card.itemId ===
-                                                            itemId,
-                                                    )!.instanceId,
-                                                },
-                                                `Взять ${ITEM_LABELS[itemId!] ?? itemId}`,
-                                            ),
-                                        )}
+                                        ).map((itemId) => {
+                                            const card = drawableWeapons(
+                                                player,
+                                            ).find(
+                                                (card) =>
+                                                    card.itemId === itemId,
+                                            )!;
+                                            return (
+                                                <ActionButton
+                                                    key={itemId}
+                                                    battle={battle}
+                                                    action={{
+                                                        type: "take-weapon",
+                                                        instanceId:
+                                                            card.instanceId,
+                                                    }}
+                                                    label={cardTitle(card)}
+                                                    schedule={schedule}
+                                                />
+                                            );
+                                        })}
                                     </div>
-                                    <p>
-                                        Колода {player.deck.length} · сброс{" "}
-                                        {player.discard.length} · израсходовано{" "}
-                                        {player.spent.length}
-                                    </p>
-                                </section>
-                            );
-                        })}
+                                </details>
+                            )}
+                        </section>
                     </div>
-                    <section className="battle-log">
-                        <h3>История</h3>
-                        {battle.duel.log
-                            .slice()
-                            .reverse()
-                            .map((line, index) => (
-                                <p key={index}>{line}</p>
-                            ))}
-                    </section>
+                    <details className="solo-history">
+                        <summary>
+                            Журнал боя · {Math.floor(battle.elapsed / 1000)} с
+                        </summary>
+                        <div>
+                            {battle.duel.log
+                                .slice()
+                                .reverse()
+                                .map((line, index) => (
+                                    <p key={index}>{line}</p>
+                                ))}
+                        </div>
+                    </details>
                 </>
             )}
         </main>
     );
-}
-interface DragAction {
-    side: Side;
-    action: DuelAction;
 }

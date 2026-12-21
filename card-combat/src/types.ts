@@ -51,6 +51,7 @@ export interface CardDefinition {
     direction?: "corner" | "withdraw";
 }
 export interface HandCard {
+    exhausted?: boolean;
     pilumCooldownUntilTurn?: number;
     availableFromTurn?: number;
     receivedTurn?: number;

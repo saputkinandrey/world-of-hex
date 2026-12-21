@@ -1,0 +1,422 @@
+.battlefield-live {
+    position: relative;
+    min-height: 0;
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid #c9bfae;
+    border-radius: 12px;
+    background: #f2eee5;
+    display: grid;
+    grid-template-rows: 28px minmax(180px, 1fr) 34px;
+    overflow: visible;
+}
+.bf-heading {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 5px 12px;
+    font-size: 12px;
+}
+.bf-impact-clock {
+    margin-left: auto;
+    font-weight: 700;
+}
+.bf-heading progress {
+    width: 100px;
+    height: 7px;
+    accent-color: var(--rust);
+}
+.bf-stage {
+    position: relative;
+    min-height: 95px;
+    margin: 0 12px;
+}
+.bf-grid {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 4px;
+    height: 100%;
+    padding-top: 15px;
+}
+.bf-cell {
+    position: relative;
+    border: 1px solid #d1c7b5;
+    border-radius: 8px;
+    background: linear-gradient(#e9e2d4, #f8f4ec);
+}
+.bf-cell > small {
+    position: absolute;
+    bottom: 3px;
+    left: 6px;
+    font-size: 9px;
+    color: #a49987;
+}
+.bf-cell.bf-occupied {
+    background: #e0e8dc;
+    border-color: #acb9a5;
+}
+.bf-actor {
+    position: absolute;
+    bottom: 8px;
+    width: 100px;
+    height: 104px;
+    transform: translateX(-50%);
+    transition: left 0.25s ease;
+    z-index: 2;
+    pointer-events: none;
+}
+.bf-sprite {
+    width: 100px;
+    height: 100px;
+    position: absolute;
+    bottom: 0;
+    z-index: 1;
+    filter: drop-shadow(0 3px 2px #352b1930);
+}
+.bf-actor-ground {
+    position: absolute;
+    width: 52px;
+    height: 12px;
+    background: #286f6840;
+    border: 2px solid var(--teal);
+    border-radius: 50%;
+    bottom: 0;
+    left: 24px;
+}
+.bf-actor-1 .bf-actor-ground {
+    background: #ae563740;
+    border-color: var(--rust);
+}
+.bf-actor-label {
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9px;
+    font-weight: 800;
+    background: var(--teal);
+    color: white;
+    border-radius: 5px;
+    padding: 3px 6px;
+    white-space: nowrap;
+    z-index: 2;
+}
+.bf-actor-1 .bf-actor-label {
+    background: var(--rust);
+}
+.bf-actor-label svg {
+    width: 16px;
+    height: 16px;
+}
+.bf-sprite.bf-prone {
+    transform: rotate(75deg) translate(12px, 12px);
+}
+.pose-sword-attack .bf-sword,
+.pose-shield-attack .bf-shield {
+    filter: drop-shadow(0 0 3px #ffc45a);
+}
+.pose-sword-block .bf-sword,
+.pose-shield-block .bf-shield {
+    filter: drop-shadow(0 0 3px #51e4d1);
+}
+.bf-attack-path {
+    position: absolute;
+    bottom: 62px;
+    border-top: 3px dashed var(--rust);
+    height: 1px;
+    z-index: 1;
+    color: #9b3b25;
+}
+.bf-attack-path span {
+    position: absolute;
+    left: 50%;
+    transform: translate(-50%, -110%);
+    white-space: nowrap;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: #fff0d9;
+    border: 1px solid #d38d65;
+}
+.bf-attack-path > b {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    transform: translate(-50%, -30%);
+    font-size: 27px;
+    line-height: 1;
+}
+.bf-under-threat .bf-heading {
+    color: #9b3b25;
+    background: #fae5d5;
+    border-radius: 12px 12px 0 0;
+}
+.bf-urgent .bf-impact-clock,
+.bf-urgent .bf-attack-path {
+    animation: bf-alarm 0.65s ease-in-out infinite alternate;
+}
+@keyframes bf-alarm {
+    to {
+        color: #df391d;
+        filter: drop-shadow(0 0 3px #df391d60);
+    }
+}
+.bf-defense-menu {
+    font-size: 10px;
+}
+.bf-defense-menu > summary {
+    padding: 3px 0;
+    color: var(--teal);
+}
+.bf-defense-menu > .solo-panel {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: min(420px, 85vw);
+    max-height: 300px;
+    overflow: auto;
+    z-index: 8;
+    box-shadow: 0 8px 28px #30261430;
+}
+@media (min-width: 900px) {
+    .solo-shell:has(.solo-clock) {
+        grid-template-rows: 26px 50px minmax(250px, 1fr) minmax(220px, 1fr) 22px;
+    }
+    .solo-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .solo-hand {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-rows: minmax(0, 1fr);
+    }
+    .solo-card h3 {
+        font-size: 18px;
+    }
+    .solo-card {
+        padding: 9px;
+    }
+    .solo-card .solo-action button {
+        gap: 4px;
+        font-size: 11px;
+    }
+    .solo-player {
+        grid-template-rows: 24px 32px minmax(0, 1fr) 18px;
+        gap: 5px;
+    }
+}
+@media (min-width: 900px) and (max-height: 740px) {
+    .battlefield-live {
+        grid-template-rows: 24px minmax(165px, 1fr) 32px;
+    }
+    .solo-shell:has(.solo-clock) {
+        grid-template-rows: 22px 44px minmax(235px, 1fr) minmax(200px, 1fr) 18px;
+    }
+    .bf-stage {
+        min-height: 80px;
+    }
+    .bf-actor {
+        height: 88px;
+        width: 88px;
+    }
+    .bf-sprite {
+        height: 88px;
+        width: 88px;
+    }
+    .bf-actor-ground {
+        left: 18px;
+    }
+    .bf-actor-label {
+        top: -6px;
+    }
+
+    .solo-card h3 {
+        font-size: 16px;
+    }
+}
+.solo-shell .bf-status-icon {
+    display: flex;
+    align-items: center;
+    position: relative;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 28px;
+    padding: 4px;
+    border: 1px solid #d9c5b4;
+    border-radius: 5px;
+    cursor: default;
+}
+.bf-status-icon > svg {
+    width: 22px;
+    height: 22px;
+}
+.bf-status-icon > small {
+    position: absolute;
+    bottom: 0;
+    right: 1px;
+    font-size: 8px;
+    line-height: 1;
+    background: #fffdf8;
+    border-radius: 2px;
+    padding: 1px;
+    color: inherit;
+}
+.solo-shell .bf-status-icon-attack {
+    color: #963f25;
+    background: #fbe5d3;
+}
+.solo-shell .bf-status-icon-defense {
+    color: var(--teal);
+    background: #e5f1eb;
+}
+.solo-shell .bf-status-icon-queued {
+    color: #6f644b;
+    border-style: dashed;
+    background: #f2eee5;
+}
+.solo-shell .bf-status-0 .bf-status-icon:not([aria-disabled="true"]) {
+    cursor: pointer;
+}
+.solo-shell .bf-status-icon:hover,
+.solo-shell .bf-status-icon:focus-visible {
+    border-color: var(--teal);
+    outline: 2px solid #b6c9bb;
+    outline-offset: -2px;
+}
+@media (max-width: 899px) {
+    .battlefield-live {
+        min-height: 310px;
+        margin-bottom: 16px;
+    }
+
+    .bf-heading {
+        gap: 8px;
+    }
+    .bf-heading progress {
+        display: none;
+    }
+
+    .bf-actor {
+        width: 80px;
+        height: 90px;
+    }
+    .bf-sprite {
+        width: 80px;
+        height: 80px;
+    }
+    .bf-actor-ground {
+        left: 14px;
+        width: 44px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bf-urgent * {
+        animation: none;
+    }
+    .bf-actor {
+        transition: none;
+    }
+}
+
+.bf-actor-actions {
+    position: absolute;
+    bottom: calc(100% + 18px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100px;
+    display: grid;
+    grid-template-rows: 28px 28px;
+    gap: 3px;
+    pointer-events: auto;
+}
+.bf-action-row {
+    display: flex;
+    gap: 3px;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    background: #fffdf8cc;
+    border-radius: 5px;
+    padding: 1px;
+}
+.bf-action-row::-webkit-scrollbar {
+    display: none;
+}
+.solo-shell .bf-action-row .bf-status-icon {
+    flex: 0 0 27px;
+    width: 27px;
+    height: 26px;
+    padding: 2px;
+}
+.bf-action-empty {
+    margin: auto;
+    font-size: 11px;
+    color: #a69b88;
+}
+.bf-action-tooltip {
+    display: grid;
+    gap: 4px;
+    font-size: 12px;
+    line-height: 1.4;
+    max-width: 300px;
+}
+.bf-action-tooltip small {
+    font-size: 10px;
+    opacity: 0.8;
+}
+.bf-fighters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 3px 8px;
+    min-width: 0;
+}
+.bf-fighter-summary {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 8px;
+    min-width: 0;
+    border-left: 3px solid var(--teal);
+    border-radius: 5px;
+    background: #fffdf8;
+    font-size: 11px;
+}
+.bf-fighter-1 {
+    border-left-color: var(--rust);
+}
+.bf-fighter-summary > small {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10px;
+}
+.bf-fighter-summary > b {
+    flex: 0 0 auto;
+}
+.bf-fighter-summary .bf-defense-menu {
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+.bf-fighter-summary .bf-defense-menu > .solo-panel {
+    top: auto;
+    bottom: calc(100% + 4px);
+    left: 0;
+    right: auto;
+}
+@media (max-width: 740px) {
+    .bf-fighter-summary {
+        gap: 4px;
+        padding: 3px 5px;
+        font-size: 10px;
+    }
+    .bf-fighter-summary > small {
+        font-size: 8px;
+    }
+}

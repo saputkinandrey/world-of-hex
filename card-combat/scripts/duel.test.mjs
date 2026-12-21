@@ -185,10 +185,10 @@ test("weapon attacks and techniques share a price while pilums stay fixed", () =
     assert.equal(duel.players[0].equipmentUses.gladius, 1);
     assert.equal(duel.players[0].ap, 4);
     const targeted = takeCard(duel, "vitals");
-    assert.equal(actionCost(duel, targeted), 2);
+    assert.equal(actionCost(duel, targeted), 1);
     duel = performAction(duel, targeted);
     assert.equal(duel.players[0].equipmentUses.gladius, 2);
-    assert.equal(duel.players[0].ap, 2);
+    assert.equal(duel.players[0].ap, 3);
     const projectile = allCards(duel.players[0]).find(
         (card) => card.definitionId === "throw",
     );
@@ -885,39 +885,40 @@ test("speed determines reserve and regeneration with downward rounding", () => {
     duel = performAction(duel, { type: "end" });
     assert.equal(duel.players[0].ap, 5);
 });
-test("ordinary movement has rising step costs and a per-turn movement budget", () => {
+test("ordinary movement costs one AP per step and retains its per-turn movement budget", () => {
     const { actionCost } = require(path.join(output, "duel.js"));
+    const { getCombatStats } = require("@wohex/domain-data/rps/combat");
     let duel = createDuel({ ...setup(), positions: [5, 5] });
+    const limit = getCombatStats(duel.players[0].combatant).move;
+    duel.players[0].ap = limit + 1;
     const move = { type: "move", direction: "advance" };
-    assert.equal(actionCost(duel, move), 1);
-    duel = performAction(duel, move);
-    assert.equal(duel.players[0].movementSteps, 1);
-    assert.equal(duel.players[0].movementAP, 1);
-    assert.equal(actionCost(duel, move), 2);
-    duel = performAction(duel, { type: "move", direction: "advance" });
-    assert.equal(duel.players[0].position, 3);
-    assert.equal(duel.players[0].movementSteps, 2);
-    assert.equal(duel.players[0].movementAP, 3);
-    assert.equal(duel.players[0].ap, 2);
-    assert.equal(actionCost(duel, move), 3);
+    for (let step = 0; step < limit; step++) {
+        assert.equal(actionCost(duel, move), 1);
+        duel = performAction(duel, move);
+    }
+    assert.equal(duel.players[0].position, 5 - limit);
+    assert.equal(duel.players[0].movementSteps, limit);
+    assert.equal(duel.players[0].movementAP, limit);
+    assert.equal(duel.players[0].ap, 1);
     assert.match(availability(duel, move).reason, /Лимит ОД/);
     assert.throws(() => performAction(duel, move), /Лимит ОД/);
-    duel = performAction(duel, { type: "end" });
-    duel = performAction(duel, { type: "end" });
+    duel = performAction(performAction(duel, { type: "end" }), { type: "end" });
     assert.equal(duel.players[0].movementSteps, 0);
     assert.equal(duel.players[0].movementAP, 0);
     assert.equal(actionCost(duel, move), 1);
     duel = performAction(duel, move);
-    assert.equal(duel.players[0].position, 2);
+    assert.equal(duel.players[0].position, 4 - limit);
 });
+
 test("low HP limits movement AP", () => {
     let duel = createDuel({ ...setup(), positions: [5, 5] });
     duel.players[0].combatant.state.hp = 1;
     const move = { type: "move", direction: "advance" };
-    duel = performAction(duel, move);
-    duel = performAction(duel, move);
-    assert.equal(duel.players[0].movementAP, 3);
-    assert.equal(duel.players[0].ap, 2);
+    const { getCombatStats } = require("@wohex/domain-data/rps/combat");
+    const limit = getCombatStats(duel.players[0].combatant).move;
+    for (let step = 0; step < limit; step++) duel = performAction(duel, move);
+    assert.equal(duel.players[0].movementAP, limit);
+    assert.equal(duel.players[0].ap, 5 - limit);
     assert.equal(availability(duel, move).allowed, false);
 });
 
@@ -1365,7 +1366,7 @@ test("ordinary and pending head wounds use x1 while vitals keep their multiplier
     }
 });
 
-test("each equipment source shares attack/defense progression independently; pilums are exempt", () => {
+test("weapon attacks, parries, shield actions and pilums keep a flat AP price", () => {
     const { actionCost } = require(path.join(output, "duel.js"));
     let duel = createDuel(setup("hastati", "velites"));
     train(duel.players[0], "shortsword", 16);
@@ -1385,12 +1386,12 @@ test("each equipment source shares attack/defense progression independently; pil
     };
     assert.equal(actionCost(duel, attack), 1);
     duel = performAction(duel, attack);
-    assert.equal(actionCost(duel, parry), 2);
+    assert.equal(actionCost(duel, parry), 1);
     assert.equal(actionCost(duel, block), 1);
     duel = performAction(duel, block);
-    assert.equal(actionCost(duel, bash), 2);
+    assert.equal(actionCost(duel, bash), 1);
     duel = performAction(duel, parry);
-    assert.equal(actionCost(duel, attack), 3);
+    assert.equal(actionCost(duel, attack), 1);
     for (let index = 0; index < 2; index++) {
         const pilum = takeCard(duel, "throw");
         assert.equal(actionCost(duel, pilum), 1);
@@ -1641,7 +1642,7 @@ test("a weapon copy must be drawn, stays committed, then returns to hand", () =>
     );
 });
 
-test("movement and dodge share progression, movement budget and reset while unused dodges carry", () => {
+test("movement and dodge share a budget but keep a flat price while unused dodges carry", () => {
     const { actionCost } = require(path.join(output, "duel.js"));
     let duel = createDuel({
         ...setup("hastati", "velites"),
@@ -1651,10 +1652,10 @@ test("movement and dodge share progression, movement budget and reset while unus
     const advance = { type: "move", direction: "advance" };
     duel = performAction(duel, dodge);
     assert.equal(duel.players[0].movementAP, 1);
-    assert.equal(actionCost(duel, advance), 2);
+    assert.equal(actionCost(duel, advance), 1);
     duel = performAction(duel, advance);
-    assert.equal(actionCost(duel, dodge), 3);
-    assert.equal(duel.players[0].movementAP, 3);
+    assert.equal(actionCost(duel, dodge), 1);
+    assert.equal(duel.players[0].movementAP, 2);
     duel.players[0].ap = 20;
     assert.equal(availability(duel, dodge).allowed, false);
     duel = performAction(duel, { type: "end" });
@@ -1666,7 +1667,7 @@ test("movement and dodge share progression, movement budget and reset while unus
         createDuel({ ...setup(), positions: [2, 2] }),
         advance,
     );
-    assert.equal(actionCost(reversed, dodge), 2);
+    assert.equal(actionCost(reversed, dodge), 1);
 });
 
 test("Parma block returns the exact equipment copy to hand instead of discard", () => {
@@ -1926,7 +1927,7 @@ test("shield slam charges only paid movement and FP, closes distance, attacks an
     for (const [startingDistance, expectedCost, expectedSteps] of [
         [2, 0, 0],
         [3, 1, 1],
-        [4, 3, 2],
+        [4, 2, 2],
     ]) {
         const duel = createDuel({
             ...setup("hastati", "velites"),
@@ -1962,7 +1963,7 @@ test("shield slam charges only paid movement and FP, closes distance, attacks an
     }
 });
 
-test("shield slam respects minimum range, movement progression, budget, AP, FP and equipped shield", () => {
+test("shield slam uses flat movement prices and respects range, budget, AP, FP and equipped shield", () => {
     const { actionCost } = require(path.join(output, "duel.js"));
     const duel = createDuel({
         ...setup("hastati", "velites"),
@@ -1971,14 +1972,14 @@ test("shield slam respects minimum range, movement progression, budget, AP, FP a
     const action = takeCard(duel, "shield-slam");
     duel.players[0].movementSteps = 1;
     duel.players[0].movementAP = 1;
-    assert.equal(actionCost(duel, action), 2);
+    assert.equal(actionCost(duel, action), 1);
     assert.equal(availability(duel, action).allowed, true);
     const after = performAction(duel, action);
     assert.equal(after.players[0].movementSteps, 2);
-    assert.equal(after.players[0].movementAP, 3);
+    assert.equal(after.players[0].movementAP, 2);
     const invalid = [
         (d) => (d.players[1].position = 1),
-        (d) => (d.players[0].ap = 1),
+        (d) => (d.players[0].ap = 0),
         (d) => (d.players[0].combatant.state.fp = 0),
         (d) => (d.players[0].combatant.state.prone = true),
         (d) => (d.players[0].movementAP = 5),
@@ -2316,7 +2317,7 @@ test("Aim and Fire share a physical counter, maximum damage and one loaded shot"
     const fp = duel.players[0].combatant.state.fp;
     assert.equal(actionCost(duel, aim), 1);
     duel = performAction(duel, aim);
-    assert.equal(actionCost(duel, fire), 2);
+    assert.equal(actionCost(duel, fire), 1);
     duel = performAction(duel, fire);
     assert.equal(duel.players[0].combatant.state.fp, fp);
     assert.equal(duel.players[0].attacks[0].maximum, true);
@@ -2363,7 +2364,7 @@ test("bayonet and Fire use the same item counter; attachment is never a hand car
     );
     assert.equal(
         actionCost(duel, { type: "equipment", instanceId, verb: "fire" }),
-        2,
+        1,
     );
     duel = performAction(duel, { type: "equipment", instanceId, verb: "fire" });
     assert.equal(duel.players[0].attacks.length, 2);
@@ -2375,7 +2376,7 @@ test("bayonet and Fire use the same item counter; attachment is never a hand car
     assert.equal(availability(duel, bayonet).allowed, true);
 });
 
-test("physical pistols have independent charges, Aim state and progressive counters", () => {
+test("physical pistols have independent charges, Aim state and activation counts", () => {
     let duel = createDuel(setup("hastati", "velites"));
     const first = firearmFixture(duel);
     const second = duel.players[0].hand.find(

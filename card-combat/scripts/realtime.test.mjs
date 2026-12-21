@@ -34,6 +34,9 @@ const {
     queueAvailability,
     realtimeCard,
     applyRealtimeControl,
+    cancelRealtimeAttack,
+    realtimeActionLanes,
+    REALTIME_LANE_CAPACITY,
 } = require(path.join(output, "realtime.js"));
 const { performAction } = require(path.join(output, "duel.js"));
 const { createTurnSession, applyTurnAction, undoTurnAction } = require(
@@ -44,6 +47,540 @@ const setup = {
     positions: [2, 2],
     seed: 43117,
 };
+test("movement out of reach avoids prepared attacks and preserves physical defense in both modes", () => {
+    for (const defender of [0, 1]) {
+        const attacker = 1 - defender;
+        const initial = createRealtime({ ...setup, positions: [1, 1] });
+        const sword = initial.duel.players[attacker].hand.find(
+            (card) => card.itemId === "gladius",
+        );
+        const shieldId = defender === 0 ? "republican_scutum" : "parma_velita";
+        const shield = initial.duel.players[defender].hand.find(
+            (card) => card.itemId === shieldId,
+        );
+        const attack = {
+            type: "attack",
+            weaponId: "gladius",
+            mode: "thrust",
+            instanceId: sword.instanceId,
+        };
+        const guard = {
+            type: "guard",
+            defense: "block",
+            source: shieldId,
+            instanceId: shield.instanceId,
+        };
+        const retreat = { type: "move", direction: "retreat" };
+        let realtime = advanceRealtime(
+            enqueue(initial, attacker, attack),
+            1000,
+        );
+        realtime = advanceRealtime(
+            enqueue(enqueue(realtime, defender, guard), defender, retreat),
+            3000,
+        );
+        const turnStart = structuredClone(initial.duel);
+        turnStart.active = attacker;
+        let turn = performAction(performAction(turnStart, attack), {
+            type: "end",
+        });
+        turn = performAction(performAction(turn, guard), retreat);
+        const results = [
+            advanceRealtime(realtime, 10000).duel,
+            performAction(turn, { type: "end" }),
+        ];
+        for (const result of results) {
+            assert.deepEqual(
+                result.players[defender].armor,
+                initial.duel.players[defender].armor,
+            );
+            assert.equal(
+                result.players[defender].combatant.state.hp,
+                initial.duel.players[defender].combatant.state.hp,
+            );
+            assert.equal(
+                result.players[defender].defenses.length,
+                1,
+                `unused shield for side ${defender}`,
+            );
+            assert.equal(
+                result.players[defender].defenses[0].card.instanceId,
+                shield.instanceId,
+            );
+            assert.equal(result.players[attacker].attacks.length, 0);
+            assert.match(result.log.join("\n"), /вне досягаемости/);
+        }
+    }
+});
+
+test("returning to reach or being pursued before the realtime boundary still receives the attack", () => {
+    for (const pursuit of [false, true]) {
+        let battle = createRealtime({ ...setup, positions: [1, 1] });
+        battle = advanceRealtime(
+            enqueue(battle, 0, {
+                type: "attack",
+                mode: "thrust",
+                weaponId: "gladius",
+            }),
+            1000,
+        );
+        battle = advanceRealtime(
+            enqueue(battle, 1, {
+                type: "guard",
+                defense: "block",
+                source: "parma_velita",
+            }),
+            2000,
+        );
+        battle = advanceRealtime(
+            enqueue(battle, 1, { type: "move", direction: "retreat" }),
+            3000,
+        );
+        battle = advanceRealtime(
+            enqueue(battle, pursuit ? 0 : 1, {
+                type: "move",
+                direction: "advance",
+            }),
+            4000,
+        );
+        battle = advanceRealtime(battle, 10000);
+        assert.equal(battle.duel.players[1].defenses.length, 0);
+        assert.doesNotMatch(battle.duel.log.join("\n"), /вне досягаемости/);
+    }
+});
+test("closing inside spear reach avoids the pending spear attack", () => {
+    let battle = createRealtime({
+        ...setup,
+        fighterIds: ["fighter-11", "fighter-01"],
+        positions: [1, 2],
+    });
+    const original = structuredClone(battle.duel.players[1]);
+    battle = advanceRealtime(
+        enqueue(battle, 0, {
+            type: "attack",
+            weaponId: "hasta_triarii",
+            mode: "thrust",
+        }),
+        1000,
+    );
+    battle = advanceRealtime(
+        enqueue(battle, 1, { type: "move", direction: "advance" }),
+        10000,
+    );
+    assert.deepEqual(battle.duel.players[1].armor, original.armor);
+    assert.equal(
+        battle.duel.players[1].combatant.state.hp,
+        original.combatant.state.hp,
+    );
+    assert.match(battle.duel.log.join("\n"), /вне досягаемости/);
+});
+
+test("a projectile missing after its target closes inside throwing range stays spent", () => {
+    let battle = createRealtime({ ...setup, positions: [2, 1] });
+    const player = battle.duel.players[0];
+    const pilum = player.deck.find((card) => card.itemId === "pilum");
+    player.deck = player.deck.filter((card) => card !== pilum);
+    player.hand.push(pilum);
+    const targetArmor = structuredClone(battle.duel.players[1].armor);
+    battle = advanceRealtime(
+        enqueue(battle, 0, { type: "card", instanceId: pilum.instanceId }),
+        1000,
+    );
+    const spent = structuredClone(battle.duel.players[0].spent);
+    assert.ok(spent.some((card) => card.instanceId === pilum.instanceId));
+    battle = advanceRealtime(
+        enqueue(battle, 1, { type: "move", direction: "advance" }),
+        10000,
+    );
+    assert.deepEqual(battle.duel.players[1].armor, targetArmor);
+    assert.deepEqual(battle.duel.players[0].spent, spent);
+    assert.match(battle.duel.log.join("\n"), /вне досягаемости/);
+});
+test("each realtime side independently reserves three slots in each action row", () => {
+    for (const side of [0, 1]) {
+        let battle = createRealtime({ ...setup, positions: [1, 1] });
+        const attack = { type: "attack", weaponId: "gladius", mode: "thrust" };
+        const guard = { type: "guard", defense: "dodge" };
+        for (let index = 0; index < REALTIME_LANE_CAPACITY; index++)
+            battle = enqueue(battle, side, attack);
+        assert.match(
+            queueAvailability(battle, side, attack).reason,
+            /Ряд атак заполнен/,
+        );
+        assert.throws(() => enqueue(battle, side, attack), /максимум 3/);
+        assert.equal(queueAvailability(battle, 1 - side, attack).allowed, true);
+        for (let index = 0; index < REALTIME_LANE_CAPACITY; index++)
+            battle = enqueue(battle, side, guard);
+        assert.match(
+            queueAvailability(battle, side, guard).reason,
+            /Ряд защит заполнен/,
+        );
+        battle = editQueue(battle, side, battle.queues[side][0].id, 0);
+        assert.equal(queueAvailability(battle, side, attack).allowed, true);
+        assert.equal(queueAvailability(battle, side, guard).allowed, false);
+    }
+});
+
+test("prepared attacks share row capacity with queued actions and free it on cancellation or resolution", () => {
+    let battle = createRealtime({
+        ...setup,
+        fighterIds: ["fighter-07", "fighter-01"],
+        positions: [1, 1],
+    });
+    battle = advanceRealtime(
+        enqueue(battle, 0, {
+            type: "attack",
+            weaponId: "gladius",
+            mode: "thrust",
+        }),
+        1000,
+    );
+    const attackId = battle.duel.players[0].attacks[0].id;
+    const weapons = battle.duel.players[0].deck
+        .filter((card) => card.itemId === "pilum")
+        .slice(0, 3);
+    const actions = weapons.map((card) => ({
+        type: "take-weapon",
+        instanceId: card.instanceId,
+    }));
+    battle = enqueue(enqueue(battle, 0, actions[0]), 0, actions[1]);
+    const action = actions[2];
+    assert.equal(queueAvailability(battle, 0, action).allowed, false);
+    assert.equal(
+        queueAvailability(cancelRealtimeAttack(battle, 0, attackId), 0, action)
+            .allowed,
+        true,
+    );
+    const resolved = advanceRealtime(battle, 10000);
+    assert.equal(resolved.duel.players[0].attacks.length, 0);
+    assert.equal(queueAvailability(resolved, 0, action).allowed, true);
+});
+
+test("advance reserves attack slots while retreat shares defense slots with guards for both sides", () => {
+    for (const side of [0, 1]) {
+        let battle = createRealtime(setup);
+        const advance = { type: "move", direction: "advance" };
+        const retreat = { type: "move", direction: "retreat" };
+        const guard = { type: "guard", defense: "dodge" };
+        assert.deepEqual(realtimeActionLanes(battle, side, advance), [
+            "attack",
+        ]);
+        assert.deepEqual(realtimeActionLanes(battle, side, retreat), [
+            "defense",
+        ]);
+        battle = enqueue(
+            enqueue(enqueue(battle, side, guard), side, retreat),
+            side,
+            retreat,
+        );
+        assert.match(
+            queueAvailability(battle, side, retreat).reason,
+            /Ряд защит заполнен/,
+        );
+        assert.equal(queueAvailability(battle, side, guard).allowed, false);
+        assert.equal(queueAvailability(battle, side, advance).allowed, true);
+        battle = editQueue(battle, side, battle.queues[side][1].id, 0);
+        assert.equal(queueAvailability(battle, side, retreat).allowed, true);
+        battle = advanceRealtime(battle, 2000);
+        assert.equal(battle.duel.players[side].defenses.length, 1);
+        assert.equal(queueAvailability(battle, side, advance).allowed, true);
+    }
+});
+
+test("shield slam reserves an attack and a defense slot before execution", () => {
+    let battle = createRealtime(setup);
+    const card = battle.duel.players[0].hand.find(
+        (card) => card.definitionId === "shield-slam",
+    );
+    const slam = { type: "card", instanceId: card.instanceId };
+    assert.deepEqual(realtimeActionLanes(battle, 0, slam), [
+        "attack",
+        "defense",
+    ]);
+    const guard = { type: "guard", defense: "dodge" };
+    for (let index = 0; index < 3; index++) battle = enqueue(battle, 0, guard);
+    assert.match(
+        queueAvailability(battle, 0, slam).reason,
+        /Ряд защит заполнен/,
+    );
+    battle = editQueue(battle, 0, battle.queues[0][0].id, 0);
+    battle = enqueue(battle, 0, slam);
+    assert.equal(queueAvailability(battle, 0, guard).allowed, false);
+    const initial = createRealtime(setup);
+    const executed = advanceRealtime(enqueue(initial, 0, slam), 1000);
+    assert.equal(executed.duel.players[0].attacks.length, 1);
+    assert.equal(executed.duel.players[0].defenses.length, 1);
+});
+test("cancelling a prepared realtime attack preserves spent resources and releases defense targets", () => {
+    let battle = createRealtime({ ...setup, positions: [1, 1] });
+    const card = battle.duel.players[0].hand.find(
+        (card) => card.itemId === "gladius",
+    );
+    battle = advanceRealtime(
+        enqueue(battle, 0, {
+            type: "attack",
+            weaponId: "gladius",
+            mode: "thrust",
+            instanceId: card.instanceId,
+        }),
+        1000,
+    );
+    const attackId = battle.duel.players[0].attacks[0].id;
+    battle = enqueue(battle, 1, { type: "guard", defense: "dodge", attackId });
+    const pendingCancelled = cancelRealtimeAttack(battle, 0, attackId);
+    assert.equal(pendingCancelled.queues[1][0].action.attackId, undefined);
+    assert.equal(battle.queues[1][0].action.attackId, attackId);
+    battle = advanceRealtime(battle, 2000);
+    assert.equal(battle.duel.players[1].defenses[0].attackId, attackId);
+    const cancelled = cancelRealtimeAttack(battle, 0, attackId);
+    assert.equal(cancelled.duel.players[0].attacks.length, 0);
+    assert.equal(cancelled.duel.players[0].ap, battle.duel.players[0].ap);
+    assert.deepEqual(
+        cancelled.duel.players[0].hand,
+        battle.duel.players[0].hand,
+    );
+    assert.deepEqual(cancelled.cooldowns, battle.cooldowns);
+    assert.equal(cancelled.duel.players[1].defenses[0].attackId, undefined);
+    assert.equal(battle.duel.players[0].attacks.length, 1);
+    assert.throws(
+        () => cancelRealtimeAttack(cancelled, 0, attackId),
+        /не найдена/,
+    );
+    const resolved = advanceRealtime(cancelled, 10000);
+    assert.equal(
+        resolved.duel.players[1].combatant.state.hp,
+        battle.duel.players[1].combatant.state.hp,
+    );
+    cancelled.duel.winner = 0;
+    assert.throws(
+        () => cancelRealtimeAttack(cancelled, 0, attackId),
+        /завершён/,
+    );
+});
+const { planOpponent, advanceSoloRealtime } = require(
+    path.join(output, "realtime-opponent.js"),
+);
+const { realtimeHandStacks, availableStackCard } = require(
+    path.join(output, "realtime-hand.js"),
+);
+const { realtimeActionCue, combatantCue, preparedAttackCue } = require(
+    path.join(output, "realtime-presentation.js"),
+);
+
+test("battlefield cues distinguish weapon/shield attacks and weapon/shield blocks", () => {
+    const battle = createRealtime(setup);
+    const cues = [
+        { type: "attack", weaponId: "gladius", mode: "thrust" },
+        { type: "attack", weaponId: "republican_scutum", mode: "swing" },
+        { type: "guard", defense: "parry", source: "gladius" },
+        { type: "guard", defense: "block", source: "republican_scutum" },
+    ].map((action) => realtimeActionCue(battle, 0, action).pose);
+    assert.deepEqual(cues, [
+        "sword-attack",
+        "shield-attack",
+        "sword-block",
+        "shield-block",
+    ]);
+    const shield = battle.duel.players[0].hand.find(
+        (card) => card.itemId === "republican_scutum",
+    );
+    const queued = enqueue(battle, 0, {
+        type: "guard",
+        defense: "block",
+        source: shield.itemId,
+        instanceId: shield.instanceId,
+    });
+    assert.equal(combatantCue(queued, 0).pose, "shield-block");
+    assert.equal(
+        combatantCue(advanceRealtime(queued, 1000), 0).pose,
+        "shield-block",
+    );
+    assert.equal(combatantCue(battle, 0).pose, "idle");
+});
+
+test("battlefield resolves each side's queue and recognizes projectile commitments", () => {
+    const battle = createRealtime(setup);
+    battle.duel.players[0].hand = [
+        { instanceId: "own", definitionId: "shield-slam" },
+    ];
+    battle.duel.players[1].hand = [
+        { instanceId: "enemy", definitionId: "vitals" },
+    ];
+    assert.equal(
+        realtimeActionCue(battle, 0, { type: "card", instanceId: "own" }).pose,
+        "shield-attack",
+    );
+    assert.equal(
+        realtimeActionCue(battle, 1, { type: "card", instanceId: "enemy" })
+            .pose,
+        "sword-attack",
+    );
+    const sword = createRealtime({ ...setup, positions: [1, 1] });
+    const attacking = advanceRealtime(
+        enqueue(sword, 0, {
+            type: "attack",
+            weaponId: "gladius",
+            mode: "thrust",
+        }),
+        1000,
+    );
+    const attack = attacking.duel.players[0].attacks[0];
+    assert.equal(combatantCue(attacking, 0).pose, "sword-attack");
+    assert.doesNotThrow(() =>
+        preparedAttackCue({
+            ...attack,
+            source: "projectile:99",
+            mode: "throw",
+        }),
+    );
+});
+
+test("hand stacks keep exact copies and choose a free copy after reservation or cooldown", () => {
+    let battle = createRealtime(setup);
+    const player = battle.duel.players[0];
+    const shield = player.hand.find(
+        (card) => card.itemId === "republican_scutum",
+    );
+    const second = player.deck.find((card) => card.itemId === shield.itemId);
+    player.deck = player.deck.filter((card) => card !== second);
+    player.hand.push(second);
+    const before = structuredClone(player.hand);
+    const stack = realtimeHandStacks(player.hand).find(
+        (stack) => stack.cards[0].itemId === shield.itemId,
+    );
+    assert.equal(stack.cards.length, 2);
+    assert.deepEqual(player.hand, before);
+    battle = enqueue(battle, 0, {
+        type: "guard",
+        defense: "block",
+        source: shield.itemId,
+        instanceId: shield.instanceId,
+    });
+    assert.equal(
+        availableStackCard(battle, stack).instanceId,
+        second.instanceId,
+    );
+    battle.cooldowns[second.instanceId] = battle.elapsed + 10000;
+    assert.equal(
+        realtimeCard(battle, 0, availableStackCard(battle, stack)).allowed,
+        false,
+    );
+    battle = editQueue(battle, 0, battle.queues[0][0].id, 0);
+    assert.equal(
+        availableStackCard(battle, stack).instanceId,
+        shield.instanceId,
+    );
+});
+
+test("hand stacks group stratagem copies while keeping different firearm states distinct", () => {
+    const cards = [
+        { instanceId: "a", definitionId: "mighty-blow" },
+        { instanceId: "b", definitionId: "mighty-blow" },
+        {
+            instanceId: "c",
+            definitionId: "equipment",
+            itemId: "test-pistol",
+            loaded: true,
+        },
+        {
+            instanceId: "d",
+            definitionId: "equipment",
+            itemId: "test-pistol",
+            loaded: false,
+        },
+        {
+            instanceId: "e",
+            definitionId: "equipment",
+            itemId: "test-pistol",
+            loaded: true,
+            aimed: true,
+        },
+    ];
+    const stacks = realtimeHandStacks(cards);
+    assert.equal(stacks.length, 4);
+    assert.deepEqual(
+        stacks[0].cards.map((card) => card.instanceId),
+        ["a", "b"],
+    );
+    assert.equal(stacks.flatMap((stack) => stack.cards).length, cards.length);
+});
+
+test("solo opponent closes distance and damages an idle player without player input", () => {
+    const original = createRealtime(setup);
+    const battle = advanceSoloRealtime(planOpponent(original), 120000);
+    assert.ok(
+        battle.duel.players[0].combatant.state.hp <
+            original.duel.players[0].combatant.state.hp,
+    );
+    assert.deepEqual(original.queues, [[], []]);
+    assert.deepEqual(battle.queues[0], []);
+    assert.ok(battle.duel.players[1].ap >= 0);
+});
+
+test("solo simulation is independent of browser tick size", () => {
+    const initial = planOpponent(createRealtime(setup));
+    let stepped = initial;
+    for (let time = 100; time <= 45000; time += 100)
+        stepped = advanceSoloRealtime(stepped, time);
+    assert.deepEqual(advanceSoloRealtime(initial, 45000), stepped);
+});
+
+test("opponent prepares defense against a visible attack and preserves player orders", () => {
+    let battle = createRealtime({ ...setup, positions: [1, 1] });
+    const weapon = battle.duel.players[0].hand.find(
+        (card) => card.itemId === "gladius",
+    );
+    battle = enqueue(battle, 0, {
+        type: "attack",
+        mode: "thrust",
+        weaponId: "gladius",
+        instanceId: weapon.instanceId,
+    });
+    battle = advanceRealtime(battle, 1000);
+    battle = enqueue(battle, 0, { type: "move", direction: "retreat" });
+    const planned = planOpponent(battle);
+    assert.equal(planned.queues[1][0].action.type, "guard");
+    assert.deepEqual(planned.queues[0], battle.queues[0]);
+    const defended = advanceSoloRealtime(planned, 2000);
+    assert.ok(defended.duel.players[1].defenses.length > 0);
+});
+
+test("opponent waits for resources, replans invalid orders and stops at victory", () => {
+    let battle = createRealtime(setup);
+    battle.duel.players[1].ap = 0;
+    assert.deepEqual(planOpponent(battle).queues[1], []);
+    battle = enqueue(createRealtime(setup), 1, {
+        type: "move",
+        direction: "advance",
+    });
+    battle.duel.players[1].position = 1;
+    battle.duel.players[0].position = 1;
+    const planned = planOpponent(battle);
+    assert.notDeepEqual(planned.queues[1][0]?.action, {
+        type: "move",
+        direction: "advance",
+    });
+    planned.duel.winner = 0;
+    assert.deepEqual(advanceSoloRealtime(planned, 30000), planned);
+});
+
+test("every roster opponent can fight from the default starting range", () => {
+    for (let index = 1; index <= 12; index++) {
+        const fighterId = `fighter-${String(index).padStart(2, "0")}`;
+        const initial = createRealtime({
+            ...setup,
+            fighterIds: [index === 1 ? "fighter-07" : "fighter-01", fighterId],
+        });
+        const battle = advanceSoloRealtime(planOpponent(initial), 120000);
+        assert.ok(
+            battle.duel.players[0].combatant.state.hp <
+                initial.duel.players[0].combatant.state.hp,
+            fighterId,
+        );
+        assert.ok(battle.duel.players[1].ap >= 0, fighterId);
+    }
+});
+
 test("turn undo restores complete state and stops at the committed turn boundary", () => {
     const original = createRealtime(setup).duel;
     let session = createTurnSession(original);
@@ -130,7 +667,7 @@ test("queues reserve the exact card even without AP; cancel makes it available",
     state = editQueue(state, 0, state.queues[0][0].id, 0);
     assert.equal(queueAvailability(state, 0, action).allowed, true);
 });
-test("unpaid queue crosses segment, gains two AP and reprices against reset counters", () => {
+test("unpaid movement queue resumes after regeneration at one AP per step", () => {
     let state = createRealtime(setup);
     state.duel.players[0].ap = 0;
     state = enqueue(state, 0, { type: "move", direction: "retreat" });
@@ -138,12 +675,13 @@ test("unpaid queue crosses segment, gains two AP and reprices against reset coun
     state = advanceRealtime(state, 10000);
     assert.equal(state.queues[0].length, 1);
     assert.equal(state.duel.players[0].ap, 1);
-    state = advanceRealtime(state, 19000);
-    assert.equal(state.queues[0].length, 1);
-    state = advanceRealtime(state, 20000);
+    state = advanceRealtime(state, 11000);
     assert.equal(state.queues[0].length, 0);
+    assert.equal(state.duel.players[0].ap, 0);
+    assert.equal(state.duel.players[0].movementSteps, 2);
+    state = advanceRealtime(state, 20000);
     assert.equal(state.duel.players[0].ap, 2);
-    assert.equal(state.duel.players[0].movementSteps, 1);
+    assert.equal(state.duel.players[0].movementSteps, 0);
 });
 test("attacks stay visible until target boundary and ordinary card returns after execution", () => {
     let state = createRealtime({ ...setup, positions: [1, 1] });
