@@ -3,7 +3,7 @@ import type { CombatLens, GeneratedFighterProfile } from "../character-model";
 export type PregeneratedCombatLens = Omit<CombatLens, "equipment">;
 
 export interface CharacterCombatDeck {
-    readonly startingCards: readonly string[];
+    readonly ammunition: Readonly<Record<string, number>>;
     readonly equipment: Readonly<Record<string, number>>;
     readonly stratagems: Readonly<Record<string, number>>;
 }
