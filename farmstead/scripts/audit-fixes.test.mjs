@@ -3,9 +3,9 @@ import test from "node:test";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const b = "../tmp/commonjs/farmstead/src/";
-const { createSettlerScenario } = require(b + "scenarios/settlers.js");
 const { createFarmstead, applyCommand, previewWeek } = require(
     b + "simulation.js",
 );
@@ -63,7 +63,7 @@ new Function("require", "module", "exports", bundle.outputFiles[0].text)(
 );
 const ui = uiModule.exports;
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, `${a} != ${b}`);
-const scenario = createSettlerScenario(5);
+const scenario = createCaravanScenario(5);
 const advance = (state) =>
     applyCommand(state, scenario, { type: "advance-week" });
 function field() {

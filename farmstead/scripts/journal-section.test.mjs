@@ -4,9 +4,9 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const base = "../tmp/commonjs/farmstead/src/";
-const { createSettlerScenario } = require(base + "scenarios/settlers.js");
 const { createFarmstead, applyCommand, previewWeek } = require(
     base + "simulation.js",
 );
@@ -19,7 +19,7 @@ const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const close = (actual, expected) =>
     assert.ok(Math.abs(actual - expected) < 1e-7, `${actual} != ${expected}`);
-const scenario = createSettlerScenario(5);
+const scenario = createCaravanScenario(5);
 const step = (state) => applyCommand(state, scenario, { type: "advance-week" });
 function sowing() {
     let state = applyCommand(createFarmstead(scenario), scenario, {

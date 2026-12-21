@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRequire } from "node:module";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const base = "../tmp/commonjs/farmstead/src/";
-const { createSettlerScenario } = require(base + "scenarios/settlers.js");
 const { createFarmstead, previewWeek } = require(base + "simulation.js");
 const { getHousingStatus } = require(base + "housing.js");
 const { getFoodStore } = require(base + "agriculture.js");
@@ -11,7 +11,7 @@ const { cellFoodStore } = require(base + "local-food-storage.js");
 const { BUILDABLE_SPACE_ID } = require(base + "physical-entities.js");
 
 test("the starting caravan is an ordinary placed object with local storage and seasonal shelter", () => {
-    const scenario = createSettlerScenario(5);
+    const scenario = createCaravanScenario(5);
     const state = createFarmstead(scenario);
     assert.equal(scenario.caravan, undefined);
     assert.equal(state.sites.length, 1);
@@ -40,7 +40,7 @@ test("the starting caravan is an ordinary placed object with local storage and s
 });
 
 test("capabilities work for arbitrary object kinds and storage follows the object's cell", () => {
-    const scenario = createSettlerScenario(5);
+    const scenario = createCaravanScenario(5);
     const state = createFarmstead(scenario);
     const destination = scenario.tiles.find(
         (tile) =>
@@ -85,7 +85,7 @@ test("capabilities work for arbitrary object kinds and storage follows the objec
 });
 
 test("permanent and seasonal object capacities compose without allocating residents twice", () => {
-    const scenario = createSettlerScenario(5);
+    const scenario = createCaravanScenario(5);
     const state = createFarmstead(scenario);
     const sites = [
         { ...state.sites[0], capabilities: { housingCapacity: 3 } },
@@ -120,7 +120,7 @@ test("permanent and seasonal object capacities compose without allocating reside
 });
 
 test("invalid object storage cannot introduce a fictitious capacity", () => {
-    const scenario = createSettlerScenario(5);
+    const scenario = createCaravanScenario(5);
     const bad = {
         ...scenario.sites[0],
         capabilities: {

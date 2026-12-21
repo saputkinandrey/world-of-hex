@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
-const {
-    createSettlerScenario,
-} = require("../tmp/commonjs/farmstead/src/scenarios/settlers.js");
 const {
     createFarmstead,
     applyCommand,
@@ -44,7 +42,7 @@ const {
 } = require("../tmp/commonjs/farmstead/src/resource-index.js");
 const { projectWork } = require("@wohex/domain-data/economy");
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
-const scenario = () => createSettlerScenario(398971269);
+const scenario = () => createCaravanScenario(398971269);
 const blueprint = buildingBlueprints.find(
     (entry) => entry.id === "semi-dugout",
 );

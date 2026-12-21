@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRequire } from "node:module";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const inventory = require("../tmp/commonjs/farmstead/src/cell-inventory.js");
 const containers = require("../tmp/commonjs/farmstead/src/container-inventory.js");
@@ -15,9 +16,6 @@ const {
 const {
     sackDefinition,
 } = require("../tmp/commonjs/farmstead/src/packing-profiles.js");
-const {
-    createSettlerScenario,
-} = require("../tmp/commonjs/farmstead/src/scenarios/settlers.js");
 const {
     createFarmstead,
     applyCommand,
@@ -202,7 +200,7 @@ test("cycle, capacity, incompatibility and deletion reject atomically", () => {
     );
 });
 test("shared Process spends partial labour and changes location once at completion", () => {
-    const scenario = createSettlerScenario(123);
+    const scenario = createCaravanScenario(123);
     const tileId = scenario.settlementTileId;
     let state = createFarmstead(scenario);
     const lot = state.inventories[tileId].lots.find(
@@ -269,7 +267,7 @@ test("shared Process spends partial labour and changes location once at completi
     );
 });
 test("sewing requires real cloth and preserves its mass; cancelled labour is retained", () => {
-    const scenario = createSettlerScenario(123);
+    const scenario = createCaravanScenario(123);
     let state = createFarmstead(scenario);
     const tileId = scenario.settlementTileId;
     let work = operations.orderInventoryOperation(
@@ -330,7 +328,7 @@ test("sewing requires real cloth and preserves its mass; cancelled labour is ret
 });
 
 test("packed food requires queued extraction before meals and process inputs", () => {
-    const scenario = createSettlerScenario(123);
+    const scenario = createCaravanScenario(123);
     const tileId = scenario.settlementTileId;
     let state = createFarmstead(scenario);
     const inventories = inventory.setCellInventory(state.inventories, tileId, {
@@ -441,7 +439,7 @@ test("packing and reservations retain decay progress and never preserve food for
         "resident",
         original.quantity,
     );
-    const scenario = createSettlerScenario(123);
+    const scenario = createCaravanScenario(123);
     const spoiled = spoilContainedFood(stocks, scenario, [], 300);
     assert.ok(
         spoiled.losses.some(
@@ -462,7 +460,7 @@ test("packing and reservations retain decay progress and never preserve food for
 });
 
 test("an unpack-all order extracts the remaining real lot after storage loss", () => {
-    const scenario = createSettlerScenario(123);
+    const scenario = createCaravanScenario(123);
     const tileId = scenario.settlementTileId;
     let state = createFarmstead(scenario);
     let stocks = inventory.setCellInventory(state.inventories, tileId, {
@@ -513,7 +511,7 @@ test("an unpack-all order extracts the remaining real lot after storage loss", (
 });
 
 test("container hauling charges its current contents instead of the earlier empty quote", () => {
-    const scenario = createSettlerScenario(123);
+    const scenario = createCaravanScenario(123);
     const tileId = scenario.settlementTileId;
     const source = scenario.tiles.find((tile) => tile.id === tileId);
     const target = scenario.tiles.find(
@@ -590,14 +588,20 @@ test("snapshot writes cannot bypass container capacity", () => {
 });
 
 test("mobile meals respect lot reservations and preserve the remaining grain", () => {
-    const scenario = createSettlerScenario(123);
+    const scenario = createCaravanScenario(123);
     const tileId = scenario.settlementTileId;
     const initial = createFarmstead(scenario);
-    const inventories = inventory.setCellInventory(initial.inventories, tileId, {
-        ...initial.inventories[tileId],
-        food: { [grain]: 10 * quantum },
-    });
-    const lot = inventories[tileId].lots.find((entry) => entry.goodId === grain);
+    const inventories = inventory.setCellInventory(
+        initial.inventories,
+        tileId,
+        {
+            ...initial.inventories[tileId],
+            food: { [grain]: 10 * quantum },
+        },
+    );
+    const lot = inventories[tileId].lots.find(
+        (entry) => entry.goodId === grain,
+    );
     const state = applyCommand({ ...initial, inventories }, scenario, {
         type: "reserve-lot",
         tileId,
@@ -607,14 +611,18 @@ test("mobile meals respect lot reservations and preserve the remaining grain", (
     });
     const forecast = previewWeek(state, scenario);
     const next = applyCommand(state, scenario, { type: "advance-week" });
-    const consumed = forecast.lines.find((line) => line.goodId === grain)?.consumed;
+    const consumed = forecast.lines.find(
+        (line) => line.goodId === grain,
+    )?.consumed;
     assert.equal(consumed, 2 * quantum);
     for (const stocks of [forecast.inventories, next.inventories]) {
         const cell = stocks[tileId];
         assert.equal(cell.food[grain], 8 * quantum);
         assert.equal(inventory.availableCellFood(cell)[grain] ?? 0, 0);
         assert.equal(
-            cell.lots.find((entry) => entry.id === lot.id).reservations["seed-test"],
+            cell.lots.find((entry) => entry.id === lot.id).reservations[
+                "seed-test"
+            ],
             8 * quantum,
         );
     }

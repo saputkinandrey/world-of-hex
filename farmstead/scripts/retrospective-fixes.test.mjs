@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
+import {
+    createCaravanScenario,
+    caravanSelection,
+} from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const base = "../tmp/commonjs/farmstead/src/";
 const core = require("@wohex/domain-data/economy");
-const { createSettlerScenario } = require(base + "scenarios/settlers.js");
 const {
     createFarmstead,
     applyCommand,
@@ -45,7 +48,7 @@ test("help observes only values named by the selected Markdown article", () => {
         title: "Start",
         markdown: "Families: {{householdCount}}",
     };
-    const scenario = createSettlerScenario(5);
+    const scenario = createCaravanScenario(5);
     const names = help.helpValueNames(article);
     const before = help.selectHelpValues(names, scenario);
     const terrainChange = help.selectHelpValues(names, {
@@ -136,7 +139,7 @@ test("fractional material output stays in cell work-in-progress without losing m
     const { advanceProduction } = require(base + "production.js");
     const { pendingMaterialId, OFFCUTS_ID } = require(base + "materials.js");
     const { NATURAL_TIMBER_ID } = require(base + "forest-resources.js");
-    const scenario = createSettlerScenario(5);
+    const scenario = createCaravanScenario(5);
     const tile = scenario.tiles.find((entry) => entry.terrain === "forest");
     tile.quality.forest.timberRecoveryShare = 0.37;
     const initial = createFarmstead(scenario);
@@ -168,10 +171,10 @@ test("fractional material output stays in cell work-in-progress without losing m
 });
 test("resident identities and professions are stable and match household demographics", () => {
     for (const seed of [5, 19, 398971269]) {
-        const scenario = createSettlerScenario(seed);
+        const scenario = createCaravanScenario(seed);
         assert.deepEqual(
             scenario.residents,
-            createSettlerScenario(seed).residents,
+            createCaravanScenario(seed).residents,
         );
         assert.equal(
             new Set(scenario.residents.map((person) => person.id)).size,
@@ -219,7 +222,7 @@ function workforce(scenario, workers) {
     };
 }
 function oneField(workers) {
-    const source = createSettlerScenario(398971269);
+    const source = createCaravanScenario(398971269);
     const s = workforce(
         {
             ...source,
@@ -377,7 +380,7 @@ test("season end fails only the late cohorts and retains the ripe portion for ha
     );
 });
 test("high-priority delivery claims physical timber before low-priority construction", () => {
-    const s = createSettlerScenario(398971269);
+    const s = createCaravanScenario(398971269);
     let state = createFarmstead(s);
     state = projectFarmsteadState({
         ...state,
@@ -426,10 +429,11 @@ test("high-priority delivery claims physical timber before low-priority construc
     );
 });
 test("reused on-demand production receives consumer priority and releases it when the consumer is cancelled", () => {
-    const s = createSettlerScenario(398971269);
+    const s = createCaravanScenario(398971269);
     let state = createFarmstead(s);
+    const camp = s.tiles.find((t) => t.id === s.settlementTileId);
     const forest = s.tiles.find(
-        (t) => t.terrain === "forest" && t.x === 6 && t.y === 13,
+        (t) => t.terrain === "forest" && t.x === camp.x - 1 && t.y === camp.y,
     );
     state = applyCommand(state, s, {
         type: "select-logging-site",
@@ -482,7 +486,11 @@ test("observing cached values does not recompute; only changed dependencies publ
 });
 test("no-op commands preserve the session snapshot and produce an empty update", () => {
     const session = new SimulationSession();
-    const before = session.dispatch({ type: "new-game", seed: 398971269 });
+    const before = session.dispatch({
+        type: "new-game",
+        seed: 398971269,
+        selection: caravanSelection(398971269),
+    });
     let notifications = 0;
     const stop = session.subscribe(() => notifications++);
     for (let i = 0; i < 10; i++)
@@ -514,14 +522,19 @@ test("no-op commands preserve the session snapshot and produce an empty update",
     assert.equal(notifications, 1);
     stop();
 });
-test("seed five starts with 2150 kg, covering 11 acres and half-year consumption", () => {
-    const s = createSettlerScenario(5);
+// 787.5 kg for half a year plus 1575 kg of seed, rounded up to 10 kg.
+test("ten families start with 2370 kg, covering sowing and half-year consumption", () => {
+    const s = createCaravanScenario(5);
     const { getGoodMassKg } = require(base + "catalog.js");
-    close(s.initialStock[s.crop.goodId] * getGoodMassKg(s.crop.goodId), 2150);
+    close(s.initialStock[s.crop.goodId] * getGoodMassKg(s.crop.goodId), 2370);
 });
 test("repeating production selection and its configured priority is idempotent", () => {
     const session = new SimulationSession();
-    const first = session.dispatch({ type: "new-game", seed: 398971269 });
+    const first = session.dispatch({
+        type: "new-game",
+        seed: 398971269,
+        selection: caravanSelection(398971269),
+    });
     const tile = first.scenario.tiles.find((t) => t.terrain === "forest").id;
     const selected = session.dispatch({
         type: "select-logging-site",
@@ -547,7 +560,11 @@ test("repeating production selection and its configured priority is idempotent",
 });
 test("snapshot transport preserves untouched cells and demographic references", () => {
     const session = new SimulationSession();
-    const initial = session.dispatch({ type: "new-game", seed: 398971269 });
+    const initial = session.dispatch({
+        type: "new-game",
+        seed: 398971269,
+        selection: caravanSelection(398971269),
+    });
     const ui = mergeSnapshot(
         null,
         structuredClone(snapshotUpdate(null, initial)),
@@ -569,7 +586,7 @@ test("snapshot transport preserves untouched cells and demographic references", 
     assert.deepEqual(merged.state.stock, next.state.stock);
 });
 test("fulfilled deliveries remain completed after their consumer finishes", () => {
-    const s = workforce(createSettlerScenario(398971269), 100);
+    const s = workforce(createCaravanScenario(398971269), 100);
     const { estimateConstruction } = require(base + "construction.js");
     const { remainingHaulQuantity } = require(base + "hauling.js");
     const tile = s.tiles.find(
@@ -611,7 +628,7 @@ test("fulfilled deliveries remain completed after their consumer finishes", () =
 
 const { foodInventoryForecast } = require(base + "inventory-forecast.js");
 test("food reservation coverage belongs to its destination, not settlement totals", () => {
-    const scenario = createSettlerScenario(5);
+    const scenario = createCaravanScenario(5);
     const camp = scenario.tiles.find((t) => t.id === scenario.settlementTileId);
     const remote = scenario.tiles.find(
         (t) => t.x === camp.x + 4 && t.y === camp.y,
@@ -640,7 +657,7 @@ test("food reservation coverage belongs to its destination, not settlement total
     close(grain.free, grain.remaining);
 });
 test("food forecast includes produced water and closes every product balance", () => {
-    const scenario = createSettlerScenario(5);
+    const scenario = createCaravanScenario(5);
     let state = createFarmstead(scenario);
     state = applyCommand(state, scenario, {
         type: "set-stock-reservation",
@@ -675,7 +692,7 @@ test("food forecast includes produced water and closes every product balance", (
 
 test("food forecast does not display floating point residue as production", () => {
     for (const seed of [1, 2, 3, 4, 5]) {
-        const scenario = createSettlerScenario(seed);
+        const scenario = createCaravanScenario(seed);
         const state = createFarmstead(scenario);
         const forecast = previewWeek(state, scenario);
         for (const line of foodInventoryForecast({ scenario, state, forecast }))
@@ -684,7 +701,7 @@ test("food forecast does not display floating point residue as production", () =
 });
 
 test("water ration rounds the source volume to one whole chous with consistent physical mass", () => {
-    const scenario = createSettlerScenario(5);
+    const scenario = createCaravanScenario(5);
     const { resourceMassKg } = require(base + "cell-inventory.js");
     const { tradeUnit } = require(base + "trade-units.js");
     const water = scenario.initialRation.find(
@@ -699,7 +716,7 @@ test("grain is capped at one choinix and food mass is a ceiling rather than a ne
     const { calculateGrainRation, dailyGrainLimitUnits } = require(
         base + "grain-ration.js",
     );
-    const s = createSettlerScenario(5);
+    const s = createCaravanScenario(5);
     const state = createFarmstead(s);
     const limit = dailyGrainLimitUnits(s.crop.goodId);
     const hungry = {

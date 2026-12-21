@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const core = require("@wohex/domain-data/economy");
 const {
     HECTARES_PER_ACRE,
 } = require("../tmp/commonjs/farmstead/src/land-units.js");
-const {
-    createSettlerScenario,
-} = require("../tmp/commonjs/farmstead/src/scenarios/settlers.js");
 const {
     createFarmstead,
     applyCommand,
@@ -39,7 +37,7 @@ const {
 } = require("../tmp/commonjs/farmstead/src/agriculture.js");
 const { getGoodMassKg } = require("../tmp/commonjs/farmstead/src/catalog.js");
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
-const scenario = () => createSettlerScenario(398971269);
+const scenario = () => createCaravanScenario(398971269);
 const acre = HECTARES_PER_ACRE * core.SQUARE_METERS_PER_HECTARE;
 const order = (state, s, blueprintId = "field-acre") =>
     applyCommand(state, s, {

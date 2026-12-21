@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const core = require("@wohex/domain-data/economy");
 const {
@@ -8,9 +9,6 @@ const {
     applyCommand,
     projectFarmsteadState,
 } = require("../tmp/commonjs/farmstead/src/simulation.js");
-const {
-    createSettlerScenario,
-} = require("../tmp/commonjs/farmstead/src/scenarios/settlers.js");
 const {
     levktry,
 } = require("../tmp/commonjs/farmstead/src/scenarios/levktry.js");
@@ -69,7 +67,7 @@ const next = (state, scenario) =>
     applyCommand(state, scenario, { type: "advance-week" });
 
 test("forest depletion produces timber and explicit offcuts with no lost mass, limited by both stock and real labour", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const tile = scenario.tiles.find((tile) => tile.terrain === "forest");
     const inventories = setCellInventory({}, tile.id, {
         food: {},
@@ -214,7 +212,7 @@ test("food spoilage removes edible stock and records losses without producing an
     close(result.stock["research-barley"], 990);
     close(result.losses[0].quantity, 10);
     assert.deepEqual(Object.keys(result.stock), ["research-barley"]);
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const state = next(createFarmstead(scenario), scenario);
     assert.ok(state.journal[0].storageLosses.some((loss) => loss.massKg > 0));
     assert.ok(
@@ -225,7 +223,7 @@ test("food spoilage removes edible stock and records losses without producing an
 });
 
 test("a water warehouse target schedules generic extraction and delivery, consumes finite river water and stops when exhausted", () => {
-    const original = createSettlerScenario(398971269);
+    const original = createCaravanScenario(398971269);
     const scenario = {
         ...original,
         tiles: original.tiles.map((tile) =>
@@ -303,7 +301,7 @@ test("a water warehouse target schedules generic extraction and delivery, consum
 });
 
 test("building footprints are finite Resource claims and cancellation releases only the footprint", () => {
-    const scenario = { ...createSettlerScenario(398971269), tileSideMeters: 5 };
+    const scenario = { ...createCaravanScenario(398971269), tileSideMeters: 5 };
     let state = createFarmstead(scenario);
     const order = {
         type: "start-construction",
@@ -358,7 +356,7 @@ test("a new crop resets untracked old biomass without creating soil residue or r
 });
 
 test("river inflow restores depleted water and independent outflow drains a disconnected source", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const river = scenario.tiles.find((tile) => tile.terrain === "river");
     let inventories = setCellInventory({}, river.id, {
         food: {},
@@ -410,7 +408,7 @@ test("river inflow restores depleted water and independent outflow drains a disc
 });
 
 test("forest suitability and recovery are independent cell characteristics used for quantities and logging outputs", () => {
-    const original = createSettlerScenario(398971269);
+    const original = createCaravanScenario(398971269);
     const forest = original.tiles.find((tile) => tile.terrain === "forest");
     const poor = {
         ...forest,
@@ -509,7 +507,7 @@ test("an open mass balance requires an explicit scope reason while closed proces
 });
 
 test("supply planning promises and produces the recovery yield of its actual forest cell", () => {
-    const original = createSettlerScenario(398971269);
+    const original = createCaravanScenario(398971269);
     const forest = original.tiles.find((tile) => tile.terrain === "forest");
     const scenario = {
         ...original,

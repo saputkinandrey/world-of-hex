@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const {
     resourceIndex,
@@ -16,9 +17,6 @@ const {
     projectFarmsteadState,
     previewWeek,
 } = require("../tmp/commonjs/farmstead/src/simulation.js");
-const {
-    createSettlerScenario,
-} = require("../tmp/commonjs/farmstead/src/scenarios/settlers.js");
 const {
     planSettlementJobs,
 } = require("../tmp/commonjs/farmstead/src/work-planning.js");
@@ -146,7 +144,7 @@ test("changing one cell never reads resources in unchanged cells to reconstruct 
 });
 
 test("replanning reads the existing index without enumerating cell inventories again", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = createFarmstead(scenario);
     for (let index = 0; index < 2; index++)
         state = applyCommand(state, scenario, {
@@ -173,7 +171,7 @@ test("replanning reads the existing index without enumerating cell inventories a
 });
 
 test("index stays consistent through eating, spoilage, logging, delivery, construction, sowing, harvest and reset", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const camp = scenario.tiles.find(
         (tile) => tile.id === scenario.settlementTileId,
     );
@@ -231,7 +229,7 @@ test("index stays consistent through eating, spoilage, logging, delivery, constr
 });
 
 test("existing promises, priority changes and cancellation cannot promise the same stored stock or natural output twice", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const camp = scenario.tiles.find(
         (tile) => tile.id === scenario.settlementTileId,
     );

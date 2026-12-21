@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRequire } from "node:module";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 
 const require = createRequire(import.meta.url);
 const base = "../tmp/commonjs/farmstead/src/";
-const { createSettlerScenario } = require(base + "scenarios/settlers.js");
 const { createFarmstead, applyCommand, previewWeek } = require(
     base + "simulation.js",
 );
@@ -24,7 +24,7 @@ const {
 const { TIMBER_ID, pendingMaterialId } = require(base + "materials.js");
 const { resourceIndex } = require(base + "resource-index.js");
 
-const scenario = createSettlerScenario(5);
+const scenario = createCaravanScenario(5);
 const tileId = scenario.settlementTileId;
 const close = (actual, expected) =>
     assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);

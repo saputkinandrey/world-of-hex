@@ -1,12 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const { DAYS_PER_WEEK } = require("@wohex/domain-data/economy");
 const m = require("../tmp/commonjs/farmstead/src/mobility.js");
-const {
-    createSettlerScenario,
-} = require("../tmp/commonjs/farmstead/src/scenarios/settlers.js");
 const {
     createFarmstead,
     applyCommand,
@@ -127,7 +125,7 @@ test("passenger location follows the transport adapter, without a copied coordin
     );
 });
 test("same household: one resident stays, one travels; daily meals use accessible stores exactly once", () => {
-    const base = createSettlerScenario(5);
+    const base = createCaravanScenario(5);
     const family = base.households.find(
         (f) =>
             base.residents.filter(
@@ -176,7 +174,7 @@ test("same household: one resident stays, one travels; daily meals use accessibl
     assert.equal(next.elapsedDays, state.elapsedDays + DAYS_PER_WEEK);
 });
 test("individual labour ledger excludes travellers and cannot spend a worker twice", () => {
-    const base = createSettlerScenario(5),
+    const base = createCaravanScenario(5),
         resident = base.residents.find((r) => r.ageBandId === "adults");
     const scenario = { ...base, residents: [resident] };
     const state = createFarmstead(scenario),
@@ -204,7 +202,7 @@ test("individual labour ledger excludes travellers and cannot spend a worker twi
 });
 
 test("arrival releases the exact remaining interval; contiguous work does not repeat a commute", () => {
-    const base = createSettlerScenario(5),
+    const base = createCaravanScenario(5),
         resident = base.residents.find((r) => r.ageBandId === "adults");
     const scenario = { ...base, residents: [resident] },
         state = createFarmstead(scenario);
@@ -249,7 +247,7 @@ test("aggregate hauling uses the assigned actor's loaded Move and conserves stoc
         cellInventory,
     } = require("../tmp/commonjs/farmstead/src/cell-inventory.js");
     const { TIMBER_ID } = require("../tmp/commonjs/farmstead/src/materials.js");
-    const scenario = createSettlerScenario(5),
+    const scenario = createCaravanScenario(5),
         state = createFarmstead(scenario);
     const from = scenario.settlementTileId,
         to = scenario.tiles[0].id;
@@ -278,15 +276,16 @@ test("aggregate hauling uses the assigned actor's loaded Move and conserves stoc
             inventories,
             scenario,
             sites: state.sites,
-            budget: { availablePersonDays: 0.2, usedPersonDays: 0 },
-            labourLimit: 0.2,
+            // Long enough to tell the rates apart despite whole 20 kg loads.
+            budget: { availablePersonDays: 0.5, usedPersonDays: 0 },
+            labourLimit: 0.5,
             workRate: rate,
         });
     const fast = run(lightRate),
         slow = run(heavyRate);
     assert.ok(fast.movedKg > slow.movedKg);
     for (const result of [fast, slow]) {
-        assert.ok(result.budget.usedPersonDays <= 0.2 + 1e-9);
+        assert.ok(result.budget.usedPersonDays <= 0.5 + 1e-9);
         assert.ok(
             Math.abs(
                 (cellInventory(result.inventories, from).materials[TIMBER_ID] ??

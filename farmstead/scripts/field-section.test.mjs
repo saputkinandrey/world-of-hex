@@ -4,11 +4,11 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const base = "../tmp/commonjs/farmstead/src/";
-const { createSettlerScenario } = require(base + "scenarios/settlers.js");
 const { createFarmstead, applyCommand, previewWeek } = require(
     base + "simulation.js",
 );
@@ -75,7 +75,7 @@ async function ui(tab = "Поля") {
 const fieldsUI = await ui(),
     planUI = await ui("План");
 function fixture(count = 1) {
-    const baseScenario = createSettlerScenario(5);
+    const baseScenario = createCaravanScenario(5);
     let state = createFarmstead(baseScenario);
     for (let i = 0; i < count; i++)
         state = applyCommand(state, baseScenario, {
@@ -240,7 +240,7 @@ test("fertility explanation reads the active crop profile instead of repeating i
 });
 
 test("unavailable field actions explain their reason in visible text linked to the disabled button", () => {
-    const scenario = createSettlerScenario(5),
+    const scenario = createCaravanScenario(5),
         state = createFarmstead(scenario),
         html = render(fieldsUI.FarmingView, {
             scenario,

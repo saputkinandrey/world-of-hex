@@ -3,14 +3,15 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import test from "node:test";
+import {
+    createCaravanScenario,
+    caravanSelection,
+} from "./fixtures/caravan-scenario.mjs";
 
 const require = createRequire(import.meta.url);
 const {
     SimulationSession,
 } = require("../tmp/commonjs/farmstead/src/simulation-session.js");
-const {
-    createSettlerScenario,
-} = require("../tmp/commonjs/farmstead/src/scenarios/settlers.js");
 const {
     createFarmstead,
     applyCommand,
@@ -76,10 +77,10 @@ function workerClient(context) {
 
 test("worker session returns matching state and forecast and keeps the base scenario for reset", () => {
     const session = new SimulationSession();
-    const scenario = createSettlerScenario(seed);
+    const scenario = createCaravanScenario(seed);
     let state = createFarmstead(scenario);
     const commands = [
-        { type: "new-game", seed },
+        { type: "new-game", seed, selection: caravanSelection(seed) },
         {
             type: "start-construction",
             blueprintId: "wooden-granary",
@@ -106,7 +107,11 @@ test("worker session returns matching state and forecast and keeps the base scen
         assert.deepEqual(structuredClone(actual), structuredClone(expected));
     }
     assert.equal(
-        session.dispatch({ type: "new-game", seed: 42 }).scenario.id,
+        session.dispatch({
+            type: "new-game",
+            seed: 42,
+            selection: caravanSelection(42),
+        }).scenario.id,
         "settlers-42",
     );
 });
@@ -116,9 +121,9 @@ test(
     { timeout: 15000 },
     async (context) => {
         const client = workerClient(context);
-        const scenario = createSettlerScenario(seed);
+        const scenario = createCaravanScenario(seed);
         const commands = [
-            { type: "new-game", seed },
+            { type: "new-game", seed, selection: caravanSelection(seed) },
             {
                 type: "start-construction",
                 blueprintId: "wooden-granary",
@@ -157,7 +162,11 @@ test(
     { timeout: 15000 },
     async (context) => {
         const client = workerClient(context);
-        const initial = await client.request(0, { type: "new-game", seed });
+        const initial = await client.request(0, {
+            type: "new-game",
+            seed,
+            selection: caravanSelection(seed),
+        });
         const failure = await client.request(1, {
             type: "cancel-construction",
             projectId: "missing",

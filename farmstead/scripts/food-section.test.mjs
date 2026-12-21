@@ -4,11 +4,11 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const React = require("react"),
     { renderToStaticMarkup } = require("react-dom/server");
 const base = "../tmp/commonjs/farmstead/src/";
-const { createSettlerScenario } = require(base + "scenarios/settlers.js");
 const { createFarmstead, applyCommand, previewWeek } = require(
     base + "simulation.js",
 );
@@ -62,7 +62,7 @@ const render = (View, props) =>
     renderToStaticMarkup(React.createElement(View, props));
 const text = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 function adults(count = 2) {
-    const s = createSettlerScenario(5);
+    const s = createCaravanScenario(5);
     return {
         ...s,
         residents: s.residents
@@ -351,7 +351,7 @@ test("mass assessment sums personal daily excess instead of comparing colony tot
 });
 
 test("food forecasts use the same future reservation state as the actual completed-field turn", () => {
-    const s = createSettlerScenario(5);
+    const s = createCaravanScenario(5);
     let state = applyCommand(createFarmstead(s), s, {
         type: "start-construction",
         tileId: s.settlementTileId,
@@ -370,7 +370,7 @@ test("food forecasts use the same future reservation state as the actual complet
 });
 
 test("food overview distinguishes colony stock from food available in the feeding cell", () => {
-    const s = createSettlerScenario(5),
+    const s = createCaravanScenario(5),
         camp = s.tiles.find((t) => t.id === s.settlementTileId),
         other = s.tiles.find(
             (t) =>
@@ -401,7 +401,7 @@ test("food overview distinguishes colony stock from food available in the feedin
 });
 
 test("both food tabs identify the forecast week and duration; expenditure detail and accessible labels use trade measures", () => {
-    const s = createSettlerScenario(5),
+    const s = createCaravanScenario(5),
         state = createFarmstead(s),
         p = foodProps(s, state);
     for (const View of [stocksUI.FoodView, nutritionUI.FoodView])
@@ -411,7 +411,8 @@ test("both food tabs identify the forecast week and duration; expenditure detail
             ),
         );
     const html = render(stocksUI.FoodView, p);
-    assert.ok(text(html).includes("78,125 кг"));
+    // 29 residents of the ten fixture families: 87.5 kg of barley per week.
+    assert.ok(text(html).includes("87,5 кг"));
     assert.ok(!text(html).includes("Расходы, кг:"));
-    assert.match(html, /aria-label="Ячмень: запас сейчас 2,15 т/);
+    assert.match(html, /aria-label="Ячмень: запас сейчас 2,37 т/);
 });

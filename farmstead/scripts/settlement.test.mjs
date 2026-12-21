@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 
 const require = createRequire(import.meta.url);
 const {
@@ -213,7 +214,7 @@ const withFoodStock = (state, stock, tileId = levktry.settlementTileId) => {
 const withMaterials = (
     state,
     materials,
-    tileId = createSettlerScenario(398971269).settlementTileId,
+    tileId = createCaravanScenario(398971269).settlementTileId,
 ) =>
     projectFarmsteadState({
         ...state,
@@ -1350,9 +1351,6 @@ test("all food in the granary decays, water is separate, and capacity includes e
 });
 
 const {
-    createSettlerScenario,
-} = require("../tmp/commonjs/farmstead/src/scenarios/settlers.js");
-const {
     estimateConstruction,
     claimConstructionSpace,
 } = require("../tmp/commonjs/farmstead/src/construction.js");
@@ -1367,15 +1365,12 @@ const warmSeasonScenario = (scenario) => ({
 
 test("new starts have half-year food plus a full sowing of target fields, caravan and no buildings", () => {
     const positions = new Set();
-    const familyCounts = new Set();
     for (let index = 0; index < 80; index++) {
         const seed = index * 47298139;
-        const scenario = createSettlerScenario(seed);
-        assert.deepEqual(scenario, createSettlerScenario(seed));
-        assert.ok(
-            scenario.households.length >= 1 && scenario.households.length <= 5,
-        );
-        familyCounts.add(scenario.households.length);
+        const familyCount = (index % 15) + 1;
+        const scenario = createCaravanScenario(seed, familyCount);
+        assert.deepEqual(scenario, createCaravanScenario(seed, familyCount));
+        assert.equal(scenario.households.length, familyCount);
         positions.add(scenario.settlementTileId);
         assert.equal(scenario.sites.length, 1);
         assert.equal(createFarmstead(scenario).sites.length, 1);
@@ -1458,7 +1453,6 @@ test("new starts have half-year food plus a full sowing of target fields, carava
         assert.equal(plan.availableHarvestKg, 0);
         assert.ok(plan.requiredAreaHectares > 0);
     }
-    assert.equal(familyCounts.size, 5);
     assert.ok(positions.size > 20);
 });
 
@@ -1494,7 +1488,7 @@ const chooseForest = (state, scenario) => {
 };
 
 test("construction requires actual timber, stops when it runs out and resumes without repeating consumption", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const estimate = estimateConstruction("wooden-granary");
     let state = settlerOrder(
         exhaustForests(createFarmstead(scenario)),
@@ -1606,7 +1600,7 @@ test("construction requires actual timber, stops when it runs out and resumes wi
     close(timberKg(state.materials), 17);
 });
 test("field work and construction cannot spend the same labour, and invalid sites are rejected", () => {
-    const start = warmSeasonScenario(createSettlerScenario(398971269));
+    const start = warmSeasonScenario(createCaravanScenario(398971269));
     const fieldTile = start.tiles.find(
         (tile) =>
             tile.terrain === "meadow" && tile.id !== start.settlementTileId,
@@ -1692,7 +1686,7 @@ test("caravan shelter is seasonal and permanent housing is limited by beds rathe
     const {
         getHousingStatus,
     } = require("../tmp/commonjs/farmstead/src/housing.js");
-    const scenario = warmSeasonScenario(createSettlerScenario(398971269));
+    const scenario = warmSeasonScenario(createCaravanScenario(398971269));
     const state = createFarmstead(scenario);
     const residents = summarizePopulation(scenario.population).residents;
     assert.deepEqual(getHousingStatus(scenario, state), {
@@ -1733,7 +1727,7 @@ test("caravan shelter is seasonal and permanent housing is limited by beds rathe
 });
 
 test("logging produces shared timber only for performed work and does not affect food capacity", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = createFarmstead(scenario);
     assert.equal(timberKg(state.materials), 0);
     assert.equal(previewWeek(state, scenario).producedTimberKg, 0);
@@ -1798,7 +1792,7 @@ test("logging produces shared timber only for performed work and does not affect
 });
 
 test("timber can be harvested into stock first and then used to build a complete home", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const estimate = estimateConstruction("wooden-house");
     const workers = summarizePopulation(scenario.population).workforce;
     let state = chooseForest(createFarmstead(scenario), scenario);
@@ -1862,7 +1856,7 @@ test("timber can be harvested into stock first and then used to build a complete
 });
 
 test("two queued buildings cannot spend the same timber or labour", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = settlerOrder(
         exhaustForests(createFarmstead(scenario)),
         scenario,
@@ -1922,7 +1916,7 @@ test("two queued buildings cannot spend the same timber or labour", () => {
 });
 
 test("logging unlocks delivery and construction in the same shared queue without manual quotas", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const state = settlerOrder(
         chooseForest(createFarmstead(scenario), scenario),
         scenario,
@@ -1966,7 +1960,7 @@ const {
 } = require("../tmp/commonjs/farmstead/src/local-food-storage.js");
 
 test("remote food and water are unavailable for meals until physically delivered to the camp", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const remote = scenario.tiles.find((tile) => tile.terrain === "forest").id;
     let state = withFoodStock(
         createFarmstead(scenario),
@@ -2018,7 +2012,7 @@ test("remote food and water are unavailable for meals until physically delivered
 });
 
 test("hauling pauses without workers and moves only available quantities without duplicating stock", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const source = scenario.tiles.find((tile) => tile.terrain === "forest").id;
     let state = withMaterials(
         createFarmstead(scenario),
@@ -2058,7 +2052,7 @@ test("hauling pauses without workers and moves only available quantities without
 });
 
 test("hauling workload depends on mass and dry-land route, and unsupported crossings fail explicitly", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const camp = scenario.tiles.find(
         (tile) => tile.id === scenario.settlementTileId,
     );
@@ -2096,7 +2090,7 @@ test("hauling workload depends on mass and dry-land route, and unsupported cross
 });
 
 test("granary capacity and spoilage apply locally and a full destination blocks food delivery", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const source = scenario.tiles.find((tile) => tile.terrain === "forest").id;
     const destination = scenario.tiles.find(
         (tile) =>
@@ -2224,7 +2218,7 @@ const deliveryLocations = (scenario) => {
 };
 
 test("construction orders only its material deficit from the nearest reachable cells, without duplicate jobs", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const locations = deliveryLocations(scenario);
     const need = estimateConstruction("wooden-house").woodKg;
     let state = withMaterials(
@@ -2266,7 +2260,7 @@ test("construction orders only its material deficit from the nearest reachable c
 });
 
 test("construction deliveries account for manual cargo promises and cannot promise one source to two sites", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const locations = deliveryLocations(scenario);
     const need = estimateConstruction("wooden-house").woodKg;
     let state = withMaterials(
@@ -2329,7 +2323,7 @@ test("construction deliveries account for manual cargo promises and cannot promi
 });
 
 test("automatic deliveries retain partial work, replan depleted sources and cancel work for completed sites", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const locations = deliveryLocations(scenario);
     let state = withMaterials(
         exhaustForests(createFarmstead(scenario)),
@@ -2378,7 +2372,7 @@ test("automatic deliveries retain partial work, replan depleted sources and canc
 });
 
 test("a new construction site is supplied and completed from logging without manual hauling orders", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const locations = deliveryLocations(scenario);
     const workers = summarizePopulation(scenario.population).workforce;
     let state = createFarmstead(scenario);
@@ -2431,7 +2425,7 @@ test("a new construction site is supplied and completed from logging without man
 });
 
 test("automatic construction supply waits when timber is absent or across an impassable river", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = withMaterials(
         exhaustForests(createFarmstead(scenario)),
         { [TIMBER_ID]: 1000 },
@@ -2537,7 +2531,7 @@ test("the queue rejects work exceeding its allocation", () => {
 });
 
 test("all manual workforce quota commands are rejected instead of silently changing scheduling", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const state = createFarmstead(scenario);
     for (const stage of ["field", "logging", "hauling", "construction"])
         assert.throws(
@@ -2595,7 +2589,7 @@ const withForestVolume = (state, tileId, volume) =>
         }),
     });
 test("each forest cell starts with finite suitable raw timber proportional to cell area, separate from building stock", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const state = createFarmstead(scenario);
     for (const tile of scenario.tiles)
         close(forestVolume(state, tile.id), tile.terrain === "forest" ? 80 : 0);
@@ -2613,7 +2607,7 @@ test("each forest cell starts with finite suitable raw timber proportional to ce
 });
 
 test("logging consumes only local raw timber in proportion to actual labour and preserves preview purity", () => {
-    const scenario = withWorkforce(createSettlerScenario(398971269), 1);
+    const scenario = withWorkforce(createCaravanScenario(398971269), 1);
     let state = chooseForest(createFarmstead(scenario), scenario);
     const source = state.logging.tileId;
     const other = scenario.tiles.find(
@@ -2644,7 +2638,7 @@ test("logging consumes only local raw timber in proportion to actual labour and 
 });
 
 test("an exhausted logging site produces nothing, frees labour for hauling and construction, and never refills itself", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = chooseForest(
         exhaustForests(createFarmstead(scenario)),
         scenario,
@@ -2699,7 +2693,7 @@ test("an exhausted logging site produces nothing, frees labour for hauling and c
 });
 
 test("queued, paused and unavailable logging labour do not consume standing resources; reset restores the forest", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = chooseForest(createFarmstead(scenario), scenario);
     const source = state.logging.tileId;
     close(forestVolume(state, source), 80);
@@ -2792,7 +2786,7 @@ test("invalid dependency graphs fail explicitly", () => {
 });
 
 test("ordering construction creates persistent extraction and delivery jobs and completes without manual logging or hauling", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = settlerOrder(
         createFarmstead(scenario),
         scenario,
@@ -2883,7 +2877,7 @@ test("ordering construction creates persistent extraction and delivery jobs and 
 });
 
 test("construction priority propagates to dependencies and reallocates scarce shared materials", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const locations = deliveryLocations(scenario);
     let state = withMaterials(
         exhaustForests(createFarmstead(scenario)),
@@ -2948,7 +2942,7 @@ test("construction priority propagates to dependencies and reallocates scarce sh
 });
 
 test("automatic extraction inherits high priority and preempts unrelated low-priority work", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = chooseForest(createFarmstead(scenario), scenario);
     const manual = state.work.jobs.find((job) => job.kind === "production");
     state = applyCommand(state, scenario, {
@@ -2981,7 +2975,7 @@ test("automatic extraction inherits high priority and preempts unrelated low-pri
 });
 
 test("automatic supply splits extraction across forests and never promises more raw timber than exists", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const near = deliveryLocations(scenario).near;
     const far = deliveryLocations(scenario).far;
     let state = withForestVolume(
@@ -3019,7 +3013,7 @@ test("automatic supply splits extraction across forests and never promises more 
 });
 
 test("future extraction is replanned when its forest disappears without losing completed work or duplicating promises", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = settlerOrder(
         createFarmstead(scenario),
         scenario,
@@ -3063,7 +3057,7 @@ test("future extraction is replanned when its forest disappears without losing c
 });
 
 test("new on-site materials cancel unnecessary extraction and delivery without refunding completed work", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = settlerOrder(
         createFarmstead(scenario),
         scenario,
@@ -3138,7 +3132,7 @@ const localTimber = (state, tileId) =>
     timberKg(cellInventory(state.inventories, tileId).materials);
 
 test("new logging defaults to on-demand and leaves the forest and labour untouched without consumers or reservations", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = demandForest(createFarmstead(scenario), scenario);
     const job = state.work.jobs.find((entry) => entry.kind === "production");
     assert.equal(job.priority, workPriorities.onDemand);
@@ -3182,7 +3176,7 @@ test("on-demand priority runs after normal and before low, and blocked demand do
 });
 
 test("a demand-only logging job supplies a consumer and stops exactly when construction no longer needs timber", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = settlerOrder(
         demandForest(createFarmstead(scenario), scenario),
         scenario,
@@ -3220,7 +3214,7 @@ test("a demand-only logging job supplies a consumer and stops exactly when const
 });
 
 test("warehouse reservation uses existing stock first, produces only its deficit and stops after delivery", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const source = deliveryLocations(scenario).near;
     let state = demandForest(
         withMaterials(createFarmstead(scenario), { [TIMBER_ID]: 40 }, source),
@@ -3243,7 +3237,7 @@ test("warehouse reservation uses existing stock first, produces only its deficit
 });
 
 test("consumer demand and warehouse reservation are additive without double-promising a shared demand-only producer", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = demandForest(createFarmstead(scenario), scenario);
     state = reserveStock(state, scenario, scenario.settlementTileId, 200);
     state = settlerOrder(state, scenario, "wooden-house");
@@ -3268,7 +3262,7 @@ test("consumer demand and warehouse reservation are additive without double-prom
 });
 
 test("one demand-only producer fills multiple warehouse goals and resumes only for a new shortfall", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const other = deliveryLocations(scenario).otherSite;
     let state = demandForest(createFarmstead(scenario), scenario);
     state = reserveStock(state, scenario, scenario.settlementTileId, 100);
@@ -3289,7 +3283,7 @@ test("one demand-only producer fills multiple warehouse goals and resumes only f
 });
 
 test("deleting or reducing a reservation cancels surplus future work while preserving already produced stock", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = reserveStock(
         createFarmstead(scenario),
         scenario,
@@ -3312,7 +3306,7 @@ test("deleting or reducing a reservation cancels surplus future work while prese
 });
 
 test("reservations can produce timber locally without transport and cannot consume an exhausted forest", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const tile = deliveryLocations(scenario).near;
     let state = reserveStock(createFarmstead(scenario), scenario, tile, 25);
     state = applyCommand(state, scenario, { type: "advance-week" });
@@ -3332,7 +3326,7 @@ test("reservations can produce timber locally without transport and cannot consu
 });
 
 test("food warehouse targets account for manual deliveries and replenish only from available physical food", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const source = deliveryLocations(scenario).near;
     let state = withFoodStock(
         createFarmstead(scenario),
@@ -3377,7 +3371,7 @@ test("food warehouse targets account for manual deliveries and replenish only fr
 });
 
 test("demand replenishment receives actual labour before low-priority hauling and releases it after the target is met", () => {
-    const scenario = withWorkforce(createSettlerScenario(398971269), 0.2);
+    const scenario = withWorkforce(createCaravanScenario(398971269), 0.2);
     const source = deliveryLocations(scenario).far;
     let state = withFoodStock(
         createFarmstead(scenario),
@@ -3446,7 +3440,7 @@ test("the seed reserve is an actual warehouse target and deleting it persists un
 });
 
 test("a warehouse goal is a replenishment target, not a lock preventing a low-priority consumer from using stock", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const camp = scenario.settlementTileId;
     const other = deliveryLocations(scenario).otherSite;
     let state = demandForest(
@@ -3478,7 +3472,8 @@ test("a warehouse goal is a replenishment target, not a lock preventing a low-pr
 });
 
 test("several homes in one cell add bed capacity and further buildings remain available after completion", () => {
-    const scenario = withWorkforce(createSettlerScenario(398971269), 50);
+    // Three houses fit into one week of labour for this workforce.
+    const scenario = withWorkforce(createCaravanScenario(398971269, 3), 50);
     const camp = scenario.settlementTileId;
     const need =
         estimateConstruction("wooden-house").woodKg *
@@ -3524,7 +3519,7 @@ test("several homes in one cell add bed capacity and further buildings remain av
 });
 
 test("two granaries in one cell add their capacities while shared food spoils only once", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const camp = scenario.settlementTileId;
     const estimate = estimateConstruction("wooden-granary");
     let state = withMaterials(
@@ -3575,7 +3570,7 @@ test("two granaries in one cell add their capacities while shared food spoils on
 });
 
 test("projects sharing a cell allocate scarce on-site timber by priority and never consume it twice", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const camp = scenario.settlementTileId;
     let state = withMaterials(
         exhaustForests(createFarmstead(scenario)),
@@ -3605,7 +3600,7 @@ test("projects sharing a cell allocate scarce on-site timber by priority and nev
 });
 
 test("automatic deliveries to two projects in the same cell promise and move only their combined material need", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const camp = scenario.settlementTileId;
     const source = deliveryLocations(scenario).near;
     const need = 2 * estimateConstruction("wooden-granary").woodKg;
@@ -3644,7 +3639,7 @@ test("automatic deliveries to two projects in the same cell promise and move onl
 });
 
 test("two same-cell building orders complete from automatic extraction without manual logging or transfers", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const camp = scenario.settlementTileId;
     let state = settlerOrder(
         createFarmstead(scenario),
@@ -3702,7 +3697,7 @@ const abandonField = (state, scenario, tileId) =>
     applyCommand(state, scenario, { type: "return-meadow", tileId });
 
 test("actual forest exhaustion changes only that cell to meadow, preserves timber and never mutates the source scenario", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const source = deliveryLocations(scenario).near;
     const original = structuredClone(scenario);
     let state = demandForest(
@@ -3744,7 +3739,7 @@ test("actual forest exhaustion changes only that cell to meadow, preserves timbe
 });
 
 test("partial cutting retains forest terrain", () => {
-    const scenario = withWorkforce(createSettlerScenario(398971269), 0.1);
+    const scenario = withWorkforce(createCaravanScenario(398971269), 0.1);
     let state = chooseForest(createFarmstead(scenario), scenario);
     const source = state.logging.tileId;
     state = applyCommand(state, scenario, { type: "advance-week" });
@@ -3755,7 +3750,7 @@ test("partial cutting retains forest terrain", () => {
 });
 
 test("ordering a field reserves its whole footprint immediately while labour only prepares it", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const tile = deliveryLocations(scenario).otherSite;
     let state = createField(createFarmstead(scenario), scenario, tile);
     close(state.construction.projects[0].assembly.requiredPersonDays, 2.5);
@@ -3828,7 +3823,7 @@ test("ordering a field reserves its whole footprint immediately while labour onl
 });
 
 test("insufficient actual building space rejects a field before ordering or spending labour", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const tile = deliveryLocations(scenario).otherSite;
     let state = createFarmstead(scenario);
     const cell = cellInventory(state.inventories, tile);
@@ -3875,7 +3870,7 @@ test("insufficient actual building space rejects a field before ordering or spen
 });
 
 test("field construction and logging compete by priority for one labour budget", () => {
-    const scenario = withWorkforce(createSettlerScenario(398971269), 0.25);
+    const scenario = withWorkforce(createCaravanScenario(398971269), 0.25);
     let state = chooseForest(
         createField(
             createFarmstead(scenario),
@@ -3911,7 +3906,7 @@ test("field construction and logging compete by priority for one labour budget",
 });
 
 test("cancelling a partial field uses construction cancellation, releases its actual footprint and preserves spent labour", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const tile = deliveryLocations(scenario).otherSite;
     let state = createField(createFarmstead(scenario), scenario, tile);
     state = applyCommand(state, withWorkforce(scenario, 0.2), {
@@ -3965,7 +3960,7 @@ test("cancelling a partial field uses construction cancellation, releases its ac
 });
 
 test("a new field joins the crop cycle and can be reverted during sowing without losing any cell stocks", () => {
-    const scenario = warmSeasonScenario(createSettlerScenario(398971269));
+    const scenario = warmSeasonScenario(createCaravanScenario(398971269));
     const tile = deliveryLocations(scenario).otherSite;
     let state = createField(createFarmstead(scenario), scenario, tile);
     state = applyCommand(state, scenario, { type: "advance-week" });
@@ -4023,7 +4018,7 @@ test("a new field joins the crop cycle and can be reverted during sowing without
 });
 
 test("adding a second field does not reset the first crop and the new field can be sown in its own week", () => {
-    const scenario = warmSeasonScenario(createSettlerScenario(398971269));
+    const scenario = warmSeasonScenario(createCaravanScenario(398971269));
     const first = deliveryLocations(scenario).otherSite;
     const camp = scenario.tiles.find(
         (tile) => tile.id === scenario.settlementTileId,
@@ -4098,7 +4093,7 @@ test("returning a ready field to meadow discards only its standing crop and canc
 });
 
 test("field modules coexist with buildings and promised footprints prevent overbooking", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = createFarmstead(scenario);
     for (const terrain of ["forest", "river", "hills"])
         assert.throws(
@@ -4137,7 +4132,7 @@ test("field modules coexist with buildings and promised footprints prevent overb
 });
 
 test("removing a field preserves manually overridden warehouse goals instead of deleting user reservations", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const tile = deliveryLocations(scenario).otherSite;
     let state = applyCommand(
         createField(createFarmstead(scenario), scenario, tile),
@@ -4208,7 +4203,7 @@ const seedFieldFixture = (
 };
 
 test("sowing on an empty field creates an inherited-priority delivery and completes with no manual grain transfer", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let { state, tile, field } = seedFieldFixture(scenario);
     const before = structuredClone(state);
     state = applyCommand(state, scenario, { type: "start-sowing" });
@@ -4272,7 +4267,7 @@ test("sowing on an empty field creates an inherited-priority delivery and comple
 });
 
 test("automatic seed delivery orders only the local shortfall and replaces storage spoilage instead of over-supplying", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let { state, tile } = seedFieldFixture(scenario);
     state = projectFarmsteadState({
         ...state,
@@ -4309,7 +4304,7 @@ test("automatic seed delivery orders only the local shortfall and replaces stora
 });
 
 test("two sowing consumers allocate scarce grain by priority without overdrawing one source", () => {
-    const scenario = warmSeasonScenario(createSettlerScenario(398971269));
+    const scenario = warmSeasonScenario(createCaravanScenario(398971269));
     const camp = scenario.tiles.find(
         (tile) => tile.id === scenario.settlementTileId,
     );
@@ -4369,7 +4364,7 @@ test("two sowing consumers allocate scarce grain by priority without overdrawing
 });
 
 test("empty seed sources leave sowing queued and it resumes automatically when grain becomes available", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let { state, tile } = seedFieldFixture(scenario);
     state = withFoodStock(state, {});
     state = applyCommand(state, scenario, { type: "start-sowing" });
@@ -4398,7 +4393,7 @@ test("empty seed sources leave sowing queued and it resumes automatically when g
 });
 
 test("seed supply honours existing manual delivery promises and does not duplicate the same incoming grain", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let { state, tile } = seedFieldFixture(scenario);
     state = applyCommand(state, scenario, {
         type: "order-haul",
@@ -4423,7 +4418,7 @@ test("seed supply honours existing manual delivery promises and does not duplica
 });
 
 test("partial seed hauling is replanned from another source without losing delivered stock or past labour", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let { state, tile } = seedFieldFixture(scenario);
     state = applyCommand(state, scenario, { type: "start-sowing" });
     state = withPartialHaul(state, scenario);
@@ -4483,7 +4478,7 @@ test("partial seed hauling is replanned from another source without losing deliv
 });
 
 test("removing a field cancels its partial seed deliveries without refunding delivered grain", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let { state, tile } = seedFieldFixture(scenario);
     state = applyCommand(state, scenario, { type: "start-sowing" });
     state = withPartialHaul(state, scenario);
@@ -4511,7 +4506,7 @@ test("removing a field cancels its partial seed deliveries without refunding del
 });
 
 test("season failure cancels pending seed delivery before any labour or grain can be spent on it", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let { state } = seedFieldFixture(scenario);
     state = applyCommand(state, scenario, { type: "start-sowing" });
     const order = state.hauling.orders.find((entry) => entry.consumerJobId);
@@ -4531,7 +4526,7 @@ test("season failure cancels pending seed delivery before any labour or grain ca
 });
 
 test("seed delivery does not cross an impassable river or spend labour without a reachable source", () => {
-    const scenario = warmSeasonScenario(createSettlerScenario(398971269));
+    const scenario = warmSeasonScenario(createCaravanScenario(398971269));
     const camp = scenario.tiles.find(
         (tile) => tile.id === scenario.settlementTileId,
     );
@@ -4544,58 +4539,22 @@ test("seed delivery does not cross an impassable river or spend labour without a
     close(state.journal[0].usedHaulingPersonDays, 0);
 });
 
-test("settler infants are split into thirds without changing family sizes or the seeded map", () => {
-    const cases = [
-        {
-            seed: 1,
-            infants: 17,
-            children: 4,
-            teenagers: 4,
-            sizes: [14, 18],
-            camp: "9:10",
-        },
-        {
-            seed: 42,
-            infants: 12,
-            children: 2,
-            teenagers: 2,
-            sizes: [9, 12],
-            camp: "9:11",
-        },
-        {
-            seed: 398971269,
-            infants: 16,
-            children: 2,
-            teenagers: 4,
-            sizes: [13, 7, 9],
-            camp: "7:13",
-        },
-    ];
-    for (const original of cases) {
-        const scenario = createSettlerScenario(original.seed);
-        const counts = Object.fromEntries(
-            scenario.population.map((group) => [group.id, group.count]),
-        );
-        const split = [
-            counts.infants,
-            counts.children - original.children,
-            counts.teenagers - original.teenagers,
-        ];
-        assert.equal(
-            split.reduce((sum, count) => sum + count, 0),
-            original.infants,
-        );
-        assert.ok(Math.max(...split) - Math.min(...split) <= 1);
-        assert.deepEqual(
-            scenario.households.map((family) =>
-                Object.values(family.members).reduce(
-                    (sum, count) => sum + count,
-                    0,
-                ),
-            ),
-            original.sizes,
-        );
-        assert.equal(scenario.settlementTileId, original.camp);
+test("choosing travelling families keeps their members and does not change the seeded map", () => {
+    for (const seed of [1, 42, 398971269]) {
+        const all = createCaravanScenario(seed, 15);
+        for (const familyCount of [1, 3, 10]) {
+            const scenario = createCaravanScenario(seed, familyCount);
+            assert.deepEqual(
+                scenario.households,
+                all.households.slice(0, familyCount),
+            );
+            assert.equal(
+                scenario.residents.length,
+                summarizePopulation(scenario.population).residents,
+            );
+            assert.equal(scenario.settlementTileId, all.settlementTileId);
+            assert.deepEqual(scenario.tiles, all.tiles);
+        }
     }
 });
 
@@ -4606,7 +4565,7 @@ const cancelBuilding = (
 ) => applyCommand(state, scenario, { type: "cancel-construction", projectId });
 
 test("cancelling a queued building cancels its automatic extraction and delivery immediately and stays cancelled", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = settlerOrder(
         createFarmstead(scenario),
         scenario,
@@ -4664,7 +4623,7 @@ test("cancelling a queued building cancels its automatic extraction and delivery
 });
 
 test("cancelling partial assembly preserves spent materials and labour, frees the site and does not refund resources", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = settlerOrder(
         withMaterials(createFarmstead(scenario), {
             [TIMBER_ID]: estimateConstruction("wooden-house").woodKg,
@@ -4716,7 +4675,7 @@ test("cancelling partial assembly preserves spent materials and labour, frees th
 });
 
 test("cancelling a partially delivered building keeps delivered timber and hauling history in their cells", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const source = deliveryLocations(scenario).near;
     let state = settlerOrder(
         withMaterials(
@@ -4763,7 +4722,7 @@ test("cancelling a partially delivered building keeps delivered timber and hauli
 });
 
 test("cancelling one building preserves sibling supply and shared demand logging until the final consumer is cancelled", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     const source = deliveryLocations(scenario).near;
     let state = demandForest(createFarmstead(scenario), scenario, source);
     state = settlerOrder(state, scenario, "wooden-granary");
@@ -4797,7 +4756,7 @@ test("cancelling one building preserves sibling supply and shared demand logging
 });
 
 test("construction cancellation rejects missing projects and completed buildings without changing state", () => {
-    const scenario = createSettlerScenario(398971269);
+    const scenario = createCaravanScenario(398971269);
     let state = settlerOrder(
         createFarmstead(scenario),
         scenario,
@@ -4827,7 +4786,7 @@ test("repeated route queries reuse map traversal and a changed map invalidates i
     const {
         findHaulingDistance,
     } = require("../tmp/commonjs/farmstead/src/hauling.js");
-    const original = createSettlerScenario(398971269);
+    const original = createCaravanScenario(398971269);
     let reads = 0;
     const scenario = {
         ...original,

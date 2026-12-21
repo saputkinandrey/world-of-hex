@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const base = "../tmp/commonjs/farmstead/src/";
-const { createSettlerScenario } = require(base + "scenarios/settlers.js");
 const { createFarmstead, applyCommand, previewWeek } = require(
     base + "simulation.js",
 );
@@ -15,7 +15,7 @@ const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, `${a} != ${b}`);
 const parts = ["required", "supplied", "deficit"];
 const nutrients = ["protein", "energy", "water", "weightLbs"];
 function pair() {
-    const source = createSettlerScenario(5);
+    const source = createCaravanScenario(5);
     return {
         ...source,
         residents: source.residents
@@ -29,7 +29,7 @@ function pair() {
     };
 }
 test("colony nutrition and every product expenditure are sums of named residents", () => {
-    const scenario = createSettlerScenario(5),
+    const scenario = createCaravanScenario(5),
         state = createFarmstead(scenario),
         report = previewWeek(state, scenario);
     assert.equal(report.residents.length, scenario.residents.length);

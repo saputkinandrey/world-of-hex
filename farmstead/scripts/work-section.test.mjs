@@ -3,10 +3,10 @@ import test from "node:test";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const base = "../tmp/commonjs/farmstead/src/";
 const core = require("@wohex/domain-data/economy");
-const { createSettlerScenario } = require(base + "scenarios/settlers.js");
 const {
     createFarmstead,
     applyCommand,
@@ -60,7 +60,7 @@ const card = (row, history = false) =>
     );
 
 test("equal-priority construction shares scarce cell materials in the same round-robin as labour", () => {
-    let s = createSettlerScenario(5);
+    let s = createCaravanScenario(5);
     const workers = core.summarizePopulation(s.population).workforce;
     s = {
         ...s,
@@ -158,7 +158,7 @@ test("an unsuccessful attempt neither rotates supply ownership nor advances the 
 });
 
 test("water replenishment appearing during the next turn is visible and reconciles the whole labour plan", () => {
-    const s = createSettlerScenario(5);
+    const s = createCaravanScenario(5);
     let state = applyCommand(createFarmstead(s), s, {
         type: "set-stock-reservation",
         request: {
@@ -190,7 +190,7 @@ test("water replenishment appearing during the next turn is visible and reconcil
 });
 
 test("paused jobs keep their real status in the model and the card", () => {
-    const s = createSettlerScenario(5);
+    const s = createCaravanScenario(5);
     let state = applyCommand(createFarmstead(s), s, {
         type: "select-logging-site",
         tileId: s.tiles.find((tile) => tile.terrain === "forest").id,
@@ -208,7 +208,7 @@ test("paused jobs keep their real status in the model and the card", () => {
 });
 
 test("display order follows actual high-priority execution instead of job creation order", () => {
-    const s = createSettlerScenario(5);
+    const s = createCaravanScenario(5);
     let state = order(
         order(createFarmstead(s), s, "field-acre"),
         s,
@@ -238,7 +238,7 @@ test("display order follows actual high-priority execution instead of job creati
 });
 
 test("supply cards resolve their actual consumer and dependencies without duplicating priority values", () => {
-    const s = createSettlerScenario(5),
+    const s = createCaravanScenario(5),
         state = order(createFarmstead(s), s);
     const view = model(state, previewWeek(state, s));
     const build = view.queue.find((row) => row.job.kind === "construction");
@@ -302,7 +302,7 @@ function haulFromCamp(state, s, goodId, quantity) {
     });
 }
 test("a construction below its minimum material portion cannot block a same-priority executable transfer", () => {
-    const s = createSettlerScenario(5);
+    const s = createCaravanScenario(5);
     let state = haulFromCamp(
         order(scarceCamp(s, { [TIMBER_ID]: 16 }), s),
         s,
@@ -401,7 +401,7 @@ test("minimum-portion eligibility checks every input before a multi-input projec
     };
     buildingBlueprints.push(definition);
     try {
-        const s = createSettlerScenario(5);
+        const s = createCaravanScenario(5);
         const state = haulFromCamp(
             order(scarceCamp(s, { [TIMBER_ID]: 16 }), s, definition.id),
             s,
@@ -432,7 +432,7 @@ test("minimum-portion eligibility checks every input before a multi-input projec
     }
 });
 test("seeds below a sowing chunk remain usable by a feasible same-priority transfer", () => {
-    const s = createSettlerScenario(5);
+    const s = createCaravanScenario(5);
     let state = applyCommand(order(createFarmstead(s), s, "field-acre"), s, {
         type: "advance-week",
     });

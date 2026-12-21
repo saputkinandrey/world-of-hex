@@ -3,6 +3,7 @@ import test from "node:test";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const result = await build({
     stdin: {
@@ -10,7 +11,6 @@ const result = await build({
         resolveDir: fileURLToPath(new URL("../", import.meta.url)),
         contents: `
         export {ResidentCard} from "./components/resident-card";
-        export {createSettlerScenario} from "./src/scenarios/settlers";
         export {createFarmstead,previewWeek} from "./src/simulation";
         export {renderToStaticMarkup} from "react-dom/server";
         export {createElement} from "react";
@@ -31,14 +31,13 @@ new Function("require", "module", "exports", result.outputFiles[0].text)(
 );
 const {
     ResidentCard,
-    createSettlerScenario,
     createFarmstead,
     previewWeek,
     renderToStaticMarkup,
     createElement,
 } = bundled.exports;
 function residentScenario(peas = 0) {
-    const base = createSettlerScenario(5);
+    const base = createCaravanScenario(5);
     const resident = base.residents.find(
         (entry) => entry.ageBandId === "adults",
     );

@@ -4,9 +4,9 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
+import { createCaravanScenario } from "./fixtures/caravan-scenario.mjs";
 const require = createRequire(import.meta.url);
 const base = "../tmp/commonjs/farmstead/src/";
-const { createSettlerScenario } = require(base + "scenarios/settlers.js");
 const { createFarmstead, projectFarmsteadState } = require(
     base + "simulation.js",
 );
@@ -112,23 +112,23 @@ function render(View, scenario, state, onLocate = () => {}) {
 }
 
 test("stock and source locations share map coordinates while cell IDs stay unchanged", () => {
-    const s = createSettlerScenario(5),
+    const s = createCaravanScenario(5),
         state = createFarmstead(s);
     const rows = resourceStocks(
         new Map(s.tiles.map((tile) => [tile.id, tile])),
         resourceIndex(state.inventories).stored,
     );
     const camp = s.tiles.find((tile) => tile.id === s.settlementTileId);
-    assert.equal(camp.id, "7:9");
-    assert.equal(cellCoordinates(rows[0].tile), "8:10");
+    assert.equal(camp.id, "7:11");
+    assert.equal(cellCoordinates(rows[0].tile), "8:12");
     assert.equal(rows[0].tile, camp);
     const html = render(stocks.View, s, state);
-    assert.match(html, /Клетка 8:10/);
-    assert.ok(!html.includes("Клетка 7:9"));
+    assert.match(html, /Клетка 8:12/);
+    assert.ok(!html.includes("Клетка 7:11"));
 });
 
 test("source projection follows depletion, replenishment and independent cell recovery without mutating stocks", () => {
-    const s = createSettlerScenario(5),
+    const s = createCaravanScenario(5),
         state = createFarmstead(s);
     const before = structuredClone(state);
     const river = s.tiles.find((tile) => tile.terrain === "river");
@@ -186,7 +186,7 @@ test("source projection follows depletion, replenishment and independent cell re
 });
 
 test("source locations follow content definitions rather than a forest/river branch in the view", () => {
-    const s = createSettlerScenario(5),
+    const s = createCaravanScenario(5),
         state = createFarmstead(s);
     const hill = s.tiles.find((tile) => tile.terrain === "hills");
     const index = naturalSourcePresets.findIndex(
@@ -218,7 +218,7 @@ test("source locations follow content definitions rather than a forest/river bra
 });
 
 test("the real shared list explains both empty tabs and keeps disabled one-page navigation", () => {
-    const s = createSettlerScenario(5),
+    const s = createCaravanScenario(5),
         initial = createFarmstead(s);
     const state = projectFarmsteadState({ ...initial, inventories: {} });
     for (const [fixture, scenario, label] of [
@@ -244,7 +244,7 @@ test("the real shared list explains both empty tabs and keeps disabled one-page 
 });
 
 test("source cards show stock, inflow and nominal outflow and reflect an empty river", () => {
-    const s = createSettlerScenario(5),
+    const s = createCaravanScenario(5),
         initial = createFarmstead(s),
         river = s.tiles.find((tile) => tile.terrain === "river");
     const scenario = { ...s, tiles: [river] };
@@ -275,7 +275,7 @@ test("source cards show stock, inflow and nominal outflow and reflect an empty r
 });
 
 test("stock and source actions preserve their destination tab through the common location contract", async () => {
-    const s = createSettlerScenario(5),
+    const s = createCaravanScenario(5),
         state = createFarmstead(s);
     for (const [tab, expected] of [
         ["Запасы", "Запасы"],
