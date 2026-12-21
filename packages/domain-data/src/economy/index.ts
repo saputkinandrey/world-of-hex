@@ -12,6 +12,14 @@ import techniquesJson from "./data/techniques.json";
 import type { DomainAdminConfig } from "./entities";
 
 export * from "./entities";
+export * from "./ration-nutrition";
+export * from "./settlement";
+export * from "./buildings";
+export {
+    DAYS_PER_WEEK,
+    WEEKS_PER_MONTH,
+    MONTHS_PER_YEAR,
+} from "../rps/world/calendar";
 
 export const defaultEconomyConfigDirectoryPath =
     "packages/domain-data/src/economy/data";
@@ -48,3 +56,6 @@ export const defaultEconomyConfig = {
     selectedTechniqueId: selectedIdsJson.selectedTechniqueId,
     techniques: techniquesJson,
 } as DomainAdminConfig;
+
+export * from "./projects";
+export * from "./settlement/quantities";

@@ -8,6 +8,7 @@
         "heightmap-generator",
         "web-client",
         "card-combat",
+        "farmstead",
         "packages/*"
     ],
     "scripts": {
@@ -25,12 +26,22 @@
         "card-combat:dev": "npm --prefix card-combat run dev",
         "card-combat:build": "npm --prefix card-combat run build",
         "card-combat:test": "npm --prefix card-combat run test",
+        "farmstead:dev": "npm --prefix farmstead run dev",
+        "farmstead:build": "npm --prefix farmstead run build",
+        "farmstead:start": "npm --prefix farmstead run start",
+        "farmstead:test": "npm --prefix farmstead run test",
+        "farmstead:typecheck": "npm --prefix farmstead run typecheck",
+        "farmstead:catalogue:test": "node farmstead/scripts/ui-browser.mjs --catalogue-only",
+        "farmstead:format": "node backend/node_modules/prettier/bin/prettier.cjs --write --ignore-path farmstead/.prettierignore farmstead packages/domain-data/src/economy/settlement packages/domain-data/src/economy/buildings.ts packages/domain-data/src/economy/projects.ts packages/domain-data/src/economy/ration-nutrition.ts packages/domain-data/src/economy/index.ts packages/domain-data/src/rps/world/calendar.ts backend/src/world-simulation/utils/simulation-calendar.util.ts package.json",
         "wiki:setup": "node hex-wiki/scripts/run-wiki-script.mjs setup_wsl.sh",
         "wiki:check": "node hex-wiki/scripts/run-wiki-script.mjs check_env.sh",
         "wiki:dev": "node hex-wiki/scripts/run-wiki-script.mjs start_wiki.sh",
         "wiki:readonly": "node hex-wiki/scripts/run-wiki-script.mjs start_readonly.sh",
         "wiki:ngrok": "node hex-wiki/scripts/run-wiki-script.mjs start_ngrok.sh",
-        "wiki:export": "node hex-wiki/scripts/export-wiki.mjs"
+        "wiki:export": "node hex-wiki/scripts/export-wiki.mjs",
+        "farmstead:ui:test": "node farmstead/scripts/ui-browser.mjs",
+        "farmstead:help:test": "node --test farmstead/scripts/help-markdown.test.mjs",
+        "farmstead:help:fixture": "node farmstead/scripts/help-browser-fixture.mjs"
     },
     "devDependencies": {
         "@mui/material": "5.16.7",

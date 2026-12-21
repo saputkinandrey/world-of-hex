@@ -1,0 +1,139 @@
+.alkiopolis {
+    overflow: auto;
+    min-height: 100dvh;
+}
+.alk-city {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+}
+.alk-panorama {
+    display: block;
+    width: 100%;
+    max-height: 61dvh;
+    object-fit: contain;
+    background: #242820;
+}
+.alk-intro,
+.alk-preparation {
+    padding: 20px 28px;
+}
+.alk-intro {
+    max-width: 900px;
+    margin: auto;
+}
+.alk-intro p,
+.alk-preparation > p {
+    line-height: 1.5;
+}
+.alk-intro a {
+    margin-left: 24px;
+    color: inherit;
+}
+.alk-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+.alk-heading h1,
+.alk-intro h1 {
+    margin: 0 0 12px;
+}
+.alk-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+}
+.alk-columns > section {
+    min-width: 0;
+}
+.alk-families {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.alk-families article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    padding: 5px 0;
+    border-bottom: 1px solid #81775e55;
+}
+.alk-families article p {
+    grid-column: 1;
+    margin: 4px 0;
+    font-size: 13px;
+    line-height: 1.4;
+}
+.alk-families article button {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: center;
+}
+.alk-cargo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 14px;
+}
+.alk-cargo input {
+    width: 110px;
+    padding: 8px;
+    font: inherit;
+}
+@media (max-width: 800px) {
+    .alk-intro,
+    .alk-preparation {
+        padding: 16px;
+    }
+    .alk-columns {
+        gap: 20px;
+    }
+}
+.alk-order {
+    width: 100%;
+    text-align: left;
+    border-collapse: collapse;
+}
+.alk-order td,
+.alk-order th {
+    padding: 6px;
+    border-bottom: 1px solid #81775e55;
+}
+.alk-cargo input[type="range"] {
+    width: min(440px, 55vw);
+    accent-color: #685535;
+}
+.alk-harness {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 8px 0;
+}
+.alk-families article > div {
+    grid-column: 2;
+    grid-row: 1/3;
+    align-self: center;
+}
+.alk-families article {
+    display: block;
+}
+.alk-families article > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 8px 0;
+}
+.alk-families label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.alk-families input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}

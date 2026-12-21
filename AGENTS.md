@@ -10,9 +10,25 @@
 - For repeated local tooling, prefer stable wrapper commands such as fixed `npm run ...` aliases over long ad-hoc shell commands.
 - When shell tooling needs dynamic input, prefer reading it from repo-local files rather than embedding long changing arguments directly in the command line.
 
+## Agent Instructions Layout
+- These instructions apply to every coding agent (Codex, Claude Code). `AGENTS.md` files are the single source of rules; do not copy them into `CLAUDE.md` or other agent-specific files.
+- Agents do not reliably load instructions from directories below the one they were started in. Before planning or editing in a directory listed here, read its `AGENTS.md` and the files it requires, unless already loaded:
+  - `admin/AGENTS.md`
+  - `backend/AGENTS.md`; for sea combat also `backend/src/sea-combat/AGENTS.md`
+  - `card-combat/AGENTS.md`
+  - `domain-admin/AGENTS.md`
+  - `farmstead/AGENTS.md`, which selects the applicable `farmstead/RULES` modules
+  - `godot/AGENTS.md`
+  - `web-client/AGENTS.md`
+  - `worldbuilding-map/AGENTS.md` (separate repository, git submodule)
+- When adding a nested `AGENTS.md`, add it to this list.
+- Shared skills live in `.agents/skills/<name>/SKILL.md`. Codex loads them directly; Claude Code loads them through a short pointer in `.claude/skills/<name>/SKILL.md`. Edit only the shared file; when adding a skill or changing its `name` or `description`, update the pointer too.
+- Use the `work-on-feature` skill when developing or changing a feature.
+
 ## Agent Tooling Workflow
 - Prefer stable repo-local wrappers for repeated local operations so command prefixes stay short and reusable.
 - Prefer commands such as `npm run mongo:query`, `npm run docker:logs:api`, `npm run docker:logs:mongo`, and `npm run docker:up` over long inline `docker compose ...` or `mongosh --eval ...` commands.
+- Run `docker:*` and `mongo:query` wrappers from `backend/`, and `arena:video:*` wrappers from `web-client/`.
 - When a local query or script needs changing input, put that input into repo-local files instead of passing it as changing shell arguments.
 - For Mongo inspection in `backend`, keep the query body in `backend/tmp/mongo-query.js` and optional database name in `backend/tmp/mongo-query.database.txt`, then run the stable wrapper `npm run mongo:query`.
 - Prefer adding a new fixed wrapper command over repeatedly inventing new long shell commands for the same local workflow.

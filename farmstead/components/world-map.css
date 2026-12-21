@@ -1,0 +1,109 @@
+.kit-dialog:has(.world-viewport) {
+    width: min(1400px, 98vw);
+    height: 96dvh;
+}
+.world-tools,
+.world-key {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.world-key {
+    column-gap: 24px;
+    font-size: 14px;
+}
+.world-key span:before {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: #fac137;
+    box-shadow: 0 0 0 1px #f3e0ae;
+}
+.world-key span + span:before {
+    background: #418407;
+}
+.world-viewport {
+    container-type: size;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    background: #182f31;
+    cursor: grab;
+    user-select: none;
+}
+.world-viewport:active {
+    cursor: grabbing;
+}
+.world-sheet {
+    position: relative;
+    flex: none;
+    margin: auto;
+    aspect-ratio: 3312/3056;
+    align-self: flex-start;
+}
+.world-sheet img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+.world-city {
+    position: absolute;
+    transform: translate(-80%, calc(-100% - 14px));
+    background: #472438;
+    color: #ffeac1;
+    border: 1px solid #ffdf90;
+    padding: 4px 10px;
+    border-radius: 4px;
+    box-shadow: 0 2px 5px #0008;
+    font:
+        bold 16px Georgia,
+        serif;
+}
+.world-city:after {
+    content: "";
+    position: absolute;
+    left: 80%;
+    top: calc(100% + 14px);
+    width: 14px;
+    height: 14px;
+    background: #a92333;
+    border: 2px solid #ffefbc;
+    transform: translate(-50%, -50%) rotate(45deg);
+    box-shadow:
+        0 0 0 2px #542532,
+        1px 2px 5px #0009;
+}
+.world-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+.world-target {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    transform: translate(-50%, -50%);
+    border: 2px solid #caff88;
+    border-radius: 50%;
+    background: #41840788;
+    cursor: pointer;
+}
+.world-target[aria-pressed="true"] {
+    outline: 3px solid #fff;
+}
+.alk-route {
+    display: grid;
+    gap: 8px;
+}
+.alk-route small {
+    max-width: 70ch;
+}

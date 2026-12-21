@@ -100,6 +100,10 @@ const applyMutation = (mutation: MutationLedger): AttributeSet => ({
         mutation.decreases.HT,
 });
 
+// Unfiltered human variation, before military lens recruitment.
+export const generateHumanAttributes = (random: RandomSource): AttributeSet =>
+    applyMutation(createMutation(random));
+
 const meetsRequirements = (
     attributes: AttributeSet,
     lens: CombatLens,
